@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 600 600">
+  <defs>
+    <linearGradient id="space" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B1F5E"/>
+      <stop offset="0.55" stop-color="#4B2A9B"/>
+      <stop offset="1" stop-color="#C2478F"/>
+    </linearGradient>
+    <radialGradient id="nebula" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF8AD8" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#FF8AD8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nebula2" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#58D6FF" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#58D6FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rocketBody" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#DCE9FF"/>
+      <stop offset="0.5" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#B9C9F2"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE066"/>
+      <stop offset="0.55" stop-color="#FF9F1C"/>
+      <stop offset="1" stop-color="#FF4D4D"/>
+    </linearGradient>
+    <linearGradient id="planet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7CE8FF"/>
+      <stop offset="1" stop-color="#2B7FFF"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="600" height="600" fill="url(#space)"/>
+  <circle cx="120" cy="420" r="230" fill="url(#nebula2)"/>
+  <circle cx="500" cy="120" r="210" fill="url(#nebula)"/>
+
+  <g fill="#FFFFFF">
+    <circle cx="58" cy="72" r="5"/>
+    <circle cx="142" cy="140" r="3.5"/>
+    <circle cx="210" cy="58" r="4"/>
+    <circle cx="322" cy="96" r="4.5"/>
+    <circle cx="388" cy="42" r="3"/>
+    <circle cx="544" cy="78" r="5"/>
+    <circle cx="562" cy="236" r="4"/>
+    <circle cx="498" cy="300" r="3.5"/>
+    <circle cx="66" cy="246" r="4"/>
+    <circle cx="126" cy="308" r="3"/>
+    <circle cx="262" cy="176" r="3.5"/>
+    <circle cx="352" cy="452" r="4"/>
+    <circle cx="556" cy="430" r="4.5"/>
+  </g>
+  <g fill="#FFE066">
+    <path d="M180 92 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6Z"/>
+    <path d="M472 190 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5Z"/>
+    <path d="M78 348 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5Z"/>
+  </g>
+
+  <g>
+    <ellipse cx="500" cy="444" rx="92" ry="92" fill="url(#planet)"/>
+    <circle cx="470" cy="410" r="16" fill="#B8F4FF" opacity="0.75"/>
+    <circle cx="530" cy="470" r="22" fill="#1C5FD6" opacity="0.6"/>
+    <ellipse cx="500" cy="444" rx="136" ry="30" fill="none" stroke="#FFE066" stroke-width="14" transform="rotate(-18 500 444)"/>
+  </g>
+
+  <g>
+    <circle cx="96" cy="486" r="58" fill="#5AD48E"/>
+    <circle cx="74" cy="468" r="12" fill="#8CEBB3"/>
+    <circle cx="118" cy="508" r="16" fill="#2FA86A"/>
+    <ellipse cx="96" cy="486" rx="86" ry="19" fill="none" stroke="#FFB703" stroke-width="9" transform="rotate(14 96 486)"/>
+  </g>
+
+  <g transform="rotate(-10 300 300)">
+    <path d="M300 108 Q384 176 376 392 Q300 430 224 392 Q216 176 300 108Z" fill="url(#rocketBody)" stroke="#1E1A47" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M300 108 Q344 146 358 204 H242 Q256 146 300 108Z" fill="#FF4D5E" stroke="#1E1A47" stroke-width="10" stroke-linejoin="round"/>
+
+    <path d="M226 286 Q146 344 168 464 L232 404 Z" fill="#FF4D5E" stroke="#1E1A47" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M374 286 Q454 344 432 464 L368 404 Z" fill="#FF4D5E" stroke="#1E1A47" stroke-width="10" stroke-linejoin="round"/>
+
+    <path d="M262 396 Q300 536 338 396 Q300 420 262 396Z" fill="url(#flame)" stroke="#1E1A47" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M284 404 Q300 462 316 404 Q300 416 284 404Z" fill="#FFF3A8"/>
+
+    <rect x="228" y="348" width="144" height="34" rx="10" fill="#FFD23F" stroke="#1E1A47" stroke-width="9"/>
+
+    <circle cx="300" cy="266" r="52" fill="#35D0D6" stroke="#1E1A47" stroke-width="10"/>
+    <circle cx="300" cy="266" r="34" fill="#A9F3F6"/>
+    <circle cx="286" cy="258" r="10" fill="#FFFFFF" opacity="0.85"/>
+    <circle cx="312" cy="276" r="6" fill="#FFFFFF" opacity="0.6"/>
+  </g>
+
+  <g transform="translate(196 252) rotate(-14)">
+    <ellipse cx="0" cy="0" rx="24" ry="16" fill="#FFFFFF" opacity="0.28"/>
+  </g>
+  <g transform="translate(424 292) rotate(24)">
+    <ellipse cx="0" cy="0" rx="20" ry="13" fill="#FFFFFF" opacity="0.25"/>
+  </g>
+</svg>

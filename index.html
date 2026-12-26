@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#5BC8F5">
+  <meta name="description" content="Puzzle Pals: dua mini-game puzzle 3D untuk anak. Susun jigsaw warna-warni dan cocokkan bentuk ke lubangnya.">
+  <title>Puzzle Pals | Mini-game puzzle 3D anak</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="preload" href="./assets/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <button class="brand" id="brand-home" type="button" aria-label="Kembali ke halaman utama">
+        <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
+          <rect x="3" y="3" width="42" height="42" rx="14" fill="#167A6E"/>
+          <path d="M17 13h10a4 4 0 1 1 8 0v7h-5a3.5 3.5 0 1 0 0 7v7H17V13Z" fill="#FFF6E6"/>
+          <circle cx="35" cy="34" r="6" fill="#F7C948"/>
+        </svg>
+        <span class="brand__text">Puzzle Pals</span>
+      </button>
+
+      <div class="topbar__actions">
+        <div class="star-bank" aria-label="Bintang terkumpul">
+          <svg class="star-bank__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 2.6 3 6 6.6 1-4.8 4.6 1.1 6.6L12 17.7l-5.9 3.1 1.1-6.6L2.4 9.6l6.6-1 3-6Z" fill="#FFD23F" stroke="#2B2350" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+          <span id="star-count">0</span>
+        </div>
+        <button class="icon-btn" id="install-btn" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="sr-only">Pasang aplikasi</span>
+        </button>
+        <button class="icon-btn" id="parent-btn" type="button" aria-label="Menu orang tua">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <path d="M3.5 20c0-3.2 2.4-5.5 5.5-5.5s5.5 2.3 5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="17.5" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M16.5 14.5c2.3.2 4 1.9 4 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <!-- HOME -->
+      <section class="screen" id="screen-home" aria-labelledby="home-title">
+        <div class="hero">
+          <svg class="hero__bg" viewBox="0 0 800 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+            <circle cx="676" cy="74" r="102" fill="#FFE066" opacity="0.35"/>
+            <circle cx="676" cy="74" r="66" fill="#FFE066"/>
+            <g fill="#FFFFFF" opacity="0.92">
+              <ellipse cx="112" cy="76" rx="74" ry="30"/>
+              <ellipse cx="164" cy="56" rx="48" ry="26"/>
+              <ellipse cx="56" cy="62" rx="38" ry="22"/>
+              <ellipse cx="484" cy="56" rx="60" ry="24"/>
+              <ellipse cx="528" cy="42" rx="38" ry="20"/>
+            </g>
+            <path d="M0 330 Q170 220 360 312 T800 270 V420 H0Z" fill="#8BE08B"/>
+            <path d="M0 382 Q210 310 450 386 T800 356 V420 H0Z" fill="#54C46E"/>
+            <g fill="#FFFFFF" opacity="0.85">
+              <circle cx="96" cy="366" r="7"/>
+              <circle cx="232" cy="390" r="6"/>
+              <circle cx="700" cy="386" r="7"/>
+              <circle cx="592" cy="396" r="5"/>
+            </g>
+          </svg>
+
+          <div class="hero__copy">
+            <p class="hero__eyebrow">Mini-game puzzle anak</p>
+            <h1 id="home-title">Main, susun, <span>cocokkan!</span></h1>
+            <p class="hero__lead">Dua permainan warna-warni untuk melatih mata dan ingatan. Seret potongan, pasangkan ke tempatnya, lalu kumpulkan bintang.</p>
+            <div class="hero__chips">
+              <span class="fact-chip">2 permainan</span>
+              <span class="fact-chip">Tanpa iklan</span>
+              <span class="fact-chip">Bisa offline</span>
+            </div>
+          </div>
+
+          <div class="hero__art" aria-hidden="true">
+            <figure class="art-card art-card--rocket">
+              <img src="./assets/rocket.svg" alt="" width="1024" height="1024">
+            </figure>
+            <figure class="art-card art-card--fish">
+              <img src="./assets/fish.svg" alt="" width="1024" height="1024">
+            </figure>
+            <figure class="art-card art-card--fox">
+              <img src="./assets/fox.svg" alt="" width="1024" height="1024">
+            </figure>
+          </div>
+        </div>
+
+        <h2 class="section-title">Pilih permainan</h2>
+        <div class="game-grid">
+          <article class="game-card game-card--jigsaw">
+            <div class="game-card__art">
+              <img src="./assets/fox.svg" alt="Contoh gambar rubah di padang rumput" width="1024" height="1024">
+              <span class="game-card__tag">Puzzle gambar</span>
+            </div>
+            <div class="game-card__body">
+              <h3>Susun Jigsaw</h3>
+              <p>Seret potongan jigsaw 3D ke papan sampai gambarnya lengkap.</p>
+              <p class="game-card__best" id="jigsaw-best">Belum dimainkan</p>
+              <button class="btn btn--coral" id="play-jigsaw" type="button">Main jigsaw</button>
+            </div>
+          </article>
+
+          <article class="game-card game-card--shapes">
+            <div class="game-card__art game-card__art--shapes" aria-hidden="true">
+              <svg viewBox="0 0 320 220">
+                <rect x="10" y="18" width="300" height="170" rx="30" fill="#C9F2FF" stroke="#2B2350" stroke-width="6"/>
+                <circle cx="92" cy="104" r="42" fill="#FF5A5F" stroke="#2B2350" stroke-width="6"/>
+                <circle cx="80" cy="90" r="12" fill="#FFFFFF" opacity="0.55"/>
+                <path d="M214 54 l44 84 h-88Z" fill="#FFC93C" stroke="#2B2350" stroke-width="6" stroke-linejoin="round"/>
+                <path d="M196 110 l14 -6" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.6"/>
+                <path d="M262 30 v22 M251 41 h22" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.9"/>
+                <path d="M52 28 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5Z" fill="#FFFFFF" opacity="0.9"/>
+              </svg>
+              <span class="game-card__tag game-card__tag--teal">Kenali bentuk</span>
+            </div>
+            <div class="game-card__body">
+              <h3>Cocokkan Bentuk</h3>
+              <p>Pilih bentuk 3D yang pas, lalu masukkan ke lubang bayangannya.</p>
+              <p class="game-card__best" id="shape-best">Belum dimainkan</p>
+              <button class="btn btn--teal" id="play-shapes" type="button">Main bentuk</button>
+            </div>
+          </article>
+        </div>
+
+        <footer class="home-footer">
+          <p>Dibuat untuk dimainkan bersama orang tua dan anak usia 3 sampai 7 tahun.</p>
+        </footer>
+      </section>
+
+      <!-- JIGSAW -->
+      <section class="screen" id="screen-jigsaw" aria-labelledby="jigsaw-title" hidden>
+        <header class="game-head">
+          <button class="btn btn--ghost btn--small back-btn" type="button" data-home>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Kembali
+          </button>
+          <div class="game-head__title">
+            <h1 id="jigsaw-title">Susun Jigsaw</h1>
+            <p class="game-sub">Seret potongan ke papan. Bisa juga sentuh potongan, lalu sentuh tempatnya.</p>
+          </div>
+          <button class="btn btn--yellow btn--small hint-btn" id="jigsaw-hint" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Zm-2.5 16h5M10 21h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Petunjuk
+          </button>
+        </header>
+
+        <div class="controls">
+          <div class="control-group" role="group" aria-label="Ukuran puzzle">
+            <button class="seg-btn" type="button" data-size="2" aria-pressed="true">2 x 2</button>
+            <button class="seg-btn" type="button" data-size="3" aria-pressed="false">3 x 3</button>
+            <button class="seg-btn" type="button" data-size="4" aria-pressed="false">4 x 4</button>
+          </div>
+          <div class="control-group" role="group" aria-label="Pilih gambar">
+            <button class="pic-btn" type="button" data-picture="fox" aria-pressed="true">
+              <img src="./assets/fox.svg" alt="" width="1024" height="1024">
+              Rubah
+            </button>
+            <button class="pic-btn" type="button" data-picture="rocket" aria-pressed="false">
+              <img src="./assets/rocket.svg" alt="" width="1024" height="1024">
+              Roket
+            </button>
+            <button class="pic-btn" type="button" data-picture="fish" aria-pressed="false">
+              <img src="./assets/fish.svg" alt="" width="1024" height="1024">
+              Ikan
+            </button>
+          </div>
+          <div class="control-group">
+            <button class="seg-btn seg-btn--reset" type="button" id="jigsaw-reset">Ulang</button>
+          </div>
+        </div>
+
+        <div class="game-stage" id="jigsaw-stage">
+          <canvas id="jigsaw-canvas" tabindex="0" aria-label="Papan puzzle jigsaw 3D. Seret potongan ke tempat yang cocok, atau gunakan tombol panah untuk memilih potongan dan tempat, lalu Enter untuk memasang."></canvas>
+          <div class="stage-note" id="jigsaw-loading" role="status">Menyiapkan puzzle...</div>
+        </div>
+
+        <div class="game-foot">
+          <p class="game-progress" id="jigsaw-progress">0 dari 4 potongan</p>
+          <p class="live-status" id="jigsaw-status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- SHAPES -->
+      <section class="screen" id="screen-shapes" aria-labelledby="shapes-title" hidden>
+        <header class="game-head">
+          <button class="btn btn--ghost btn--small back-btn" type="button" data-home>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Kembali
+          </button>
+          <div class="game-head__title">
+            <h1 id="shapes-title">Cocokkan Bentuk</h1>
+            <p class="game-sub">Seret bentuk ke lubang yang sama. Bisa juga sentuh bentuk, lalu sentuh lubangnya.</p>
+          </div>
+          <button class="btn btn--yellow btn--small hint-btn" id="shape-hint" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Zm-2.5 16h5M10 21h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Petunjuk
+          </button>
+        </header>
+
+        <div class="controls">
+          <div class="control-group" role="group" aria-label="Jumlah bentuk">
+            <button class="seg-btn" type="button" data-count="4" aria-pressed="true">4 bentuk</button>
+            <button class="seg-btn" type="button" data-count="5" aria-pressed="false">5 bentuk</button>
+            <button class="seg-btn" type="button" data-count="6" aria-pressed="false">6 bentuk</button>
+          </div>
+          <div class="control-group">
+            <button class="seg-btn seg-btn--reset" type="button" id="shape-reset">Ulang</button>
+          </div>
+        </div>
+
+        <div class="game-stage" id="shape-stage">
+          <canvas id="shape-canvas" tabindex="0" aria-label="Papan cocokkan bentuk 3D. Seret bentuk ke lubang yang cocok, atau gunakan tombol panah untuk memilih bentuk dan lubang, lalu Enter untuk memasang."></canvas>
+          <div class="stage-note" id="shape-loading" role="status">Menyiapkan bentuk...</div>
+        </div>
+
+        <div class="game-foot">
+          <p class="game-progress" id="shape-progress">0 dari 4 bentuk</p>
+          <p class="live-status" id="shape-status" aria-live="polite"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- WIN -->
+  <dialog class="dialog" id="win-dialog" aria-labelledby="win-title">
+    <div class="dialog__inner">
+      <h2 id="win-title">Hebat!</h2>
+      <div class="stars" id="win-stars" role="img" aria-label="3 dari 3 bintang"></div>
+      <p id="win-message"></p>
+      <p class="win-best" id="win-best"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--yellow" id="win-again" type="button">Main lagi</button>
+        <button class="btn btn--teal" id="win-home" type="button">Kembali</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- PARENT GATE -->
+  <dialog class="dialog" id="gate-dialog" aria-labelledby="gate-title">
+    <form class="dialog__inner" id="gate-form" novalidate>
+      <h2 id="gate-title">Khusus orang tua</h2>
+      <p>Jawab pertanyaan ini untuk membuka pengaturan.</p>
+      <label class="gate-label" id="gate-question" for="gate-answer">Berapa 4 + 3?</label>
+      <input class="gate-input" id="gate-answer" name="answer" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" required>
+      <p class="form-error" id="gate-error" role="alert" hidden>Jawaban belum tepat. Coba lagi ya.</p>
+      <div class="dialog__actions">
+        <button class="btn btn--teal" type="submit">Buka</button>
+        <button class="btn btn--ghost" type="button" data-close-dialog>Tutup</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- PARENT PANEL -->
+  <dialog class="dialog" id="parent-dialog" aria-labelledby="parent-title">
+    <div class="dialog__inner">
+      <h2 id="parent-title">Pengaturan orang tua</h2>
+      <div class="setting-row">
+        <div>
+          <h3>Suara</h3>
+          <p>Efek suara saat bermain.</p>
+        </div>
+        <button class="btn btn--ghost btn--small" id="sound-toggle" type="button" aria-pressed="true">Nyala</button>
+      </div>
+      <div class="setting-row">
+        <div>
+          <h3>Progres</h3>
+          <p>Hapus semua bintang yang tersimpan.</p>
+        </div>
+        <button class="btn btn--coral btn--small" id="reset-progress" type="button">Reset</button>
+      </div>
+      <p class="parent-note" id="parent-note" aria-live="polite"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--teal" id="parent-close" type="button" data-close-dialog>Selesai</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="confetti-layer" id="confetti-layer" aria-hidden="true"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
