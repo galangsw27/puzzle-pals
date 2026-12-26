@@ -1,4 +1,4 @@
-const CACHE_NAME = "puzzle-pals-v3";
+const CACHE_NAME = "puzzle-pals-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -16,9 +16,7 @@ const APP_SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
   self.skipWaiting();
 });
 
@@ -33,10 +31,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
-
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-
   event.respondWith(
     caches.match(request, { ignoreSearch: true }).then((cached) => {
       const network = fetch(request)
@@ -48,7 +44,6 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(() => cached || caches.match("./index.html"));
-
       return cached || network;
     })
   );

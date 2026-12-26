@@ -129,3 +129,12 @@ npx skills find "game dev"
 ## Prompt siap lempar ke Muse
 
 > Lanjutkan project `puzzle-pals-pwa` dari `HANDOVER.md`. Jangan mulai ulang dari nol. Migrasikan app ke gameplay Three.js lokal, bukan DOM card lama. Sesuaikan `app.js` dengan `index.html`: hanya dua game, `Susun Jigsaw` dan `Cocokkan Bentuk`. Gunakan aset SVG lokal orisinal dan `vendor/three.module.min.js`, tanpa CDN. Buat scene landscape kids-game dengan objek besar, drag/tap, snap, hint, win dialog, progress bintang, parent gate, offline service worker, keyboard fallback, reduced motion, dan mobile tanpa overflow. Setelah selesai jalankan browser test untuk semua tombol, win flow kedua game, offline reload, mobile 390 x 844, serta cek console error. Jangan masukkan APK atau aset bekids ke hasil akhir.
+
+## Catatan v2 (2026-12-26)
+
+Galang mengirim screenshot bekids asli dan meminta tampilannya ditiru, 6 game x 10 level, loading screen dino saat web dibuka + loading transisi tiap masuk game/level. Hasil v2:
+
+- Grammar visual ditiru (home kartu besar-kecil bg pastel pelangi, pill Orang Tua, progress x/10, level select frame oranye + gembok kuning + pill judul oranye, scene penuh, back oranye bulat, reset kanan atas, tray kanan jigsaw, tray pill kuning bawah match up) — tanpa menyalin aset/karakter/logo/nama bekids. Semua artwork SVG prosedural orisinal di `app.js`.
+- 6 game x 10 level terkunci berurutan: Susun Jigsaw, Cocokkan Bentuk, Susun Bagian (10 hewan), Cari Jalan, Sudoku Hewan 4x4, Putar Gambar. Progres + bintang di localStorage `puzzle-pals-v2`.
+- Loading awal dino 3D prosedural (primitif Three.js lokal, berputar/mantul) + progress bar, minimal ~1 detik; transisi masuk level ~600ms dengan nama game/level. Aset 3D eksternal gratis tidak dipakai: unduhan Kenney dari VM terblokir (403) dan lisensi model contoh three.js tidak jelas CC0 — lihat `CREDITS.md`.
+- PWA offline, service worker cache `puzzle-pals-v4`, tanpa CDN. Test headless Chromium 42/42 PASS (loading, home 6 kartu, level select + kunci, win flow level 1 keenam game, level 2 terbuka, parent gate, mobile 390x844, offline reload, tanpa error console/request eksternal). Screenshot di `workspace/puzzle-pals-screenshots-v2/`.

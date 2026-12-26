@@ -1,807 +1,762 @@
-// Puzzle Pals — dua mini-game puzzle 3D untuk anak (Three.js lokal, tanpa CDN).
-import * as THREE from "./vendor/three.module.min.js";
-
+// Puzzle Pals v2 — 6 game x 10 level. Semua artwork SVG prosedural orisinal,
+// dino loading 3D prosedural dari primitif Three.js lokal. Tanpa CDN.
 const $ = (id) => document.getElementById(id);
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const STORAGE_KEY = "puzzle-pals-progress-v1";
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const rng = (seed) => { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const shuffle = (arr, r) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const say = (t) => { $("live").textContent = t; };
 
-/* ---------------- Progress & suara ---------------- */
-const defaultProgress = () => ({ stars: 0, sound: true, best: { jigsaw: {}, shapes: {} } });
-let progress = defaultProgress();
-try {
-  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-  if (saved && typeof saved === "object") progress = { ...defaultProgress(), ...saved, best: { ...defaultProgress().best, ...(saved.best || {}) } };
-} catch { /* abaikan data rusak */ }
-function saveProgress() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch { /* mode privat */ }
-  $("star-count").textContent = String(progress.stars);
-  updateBestLabels();
+/* ================= ART PROSEDURAL ================= */
+const eye = (x, y, s = 7) => `<circle cx="${x}" cy="${y}" r="${s}" fill="#333"/><circle cx="${x + s * .35}" cy="${y - s * .35}" r="${s * .38}" fill="#fff"/>`;
+const smile = (x, y, w = 26) => `<path d="M${x - w / 2} ${y} Q${x} ${y + w * .55} ${x + w / 2} ${y}" stroke="#333" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+const cloud = (x, y, s = 1) => `<g fill="#ffffff" opacity=".92"><ellipse cx="${x}" cy="${y}" rx="${42 * s}" ry="${20 * s}"/><ellipse cx="${x + 30 * s}" cy="${y + 4 * s}" rx="${32 * s}" ry="${16 * s}"/><ellipse cx="${x - 32 * s}" cy="${y + 6 * s}" rx="${28 * s}" ry="${14 * s}"/></g>`;
+const sun = (x = 338, y = 62) => `<g><circle cx="${x}" cy="${y}" r="34" fill="#ffd23f"/><g stroke="#ffb340" stroke-width="7" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return `<line x1="${x+Math.cos(r)*42}" y1="${y+Math.sin(r)*42}" x2="${x+Math.cos(r)*56}" y2="${y+Math.sin(r)*56}"/>`}).join("")}</g>${eye(x-11,y-3,4.5)}${eye(x+11,y-3,4.5)}${smile(x,y+8,20)}</g>`;
+
+function sceneInner(kind) {
+  const skies = { fox:"#aee7ff", rocket:"#2b2a6b", fish:"#7fd8f7", dino:"#b8f0c8", cat:"#ffe3f1", car:"#aee7ff", boat:"#aee7ff", flower:"#fff3b0", bird:"#c8f7ff", house:"#aee7ff", cow:"#c8f7c5", owl:"#3a3a7a" };
+  let bg = `<rect width="400" height="400" fill="${skies[kind] || "#aee7ff"}"/>`;
+  if (kind === "rocket" || kind === "owl") bg += Array.from({length:26},(_,i)=>`<circle cx="${(i*67)%400}" cy="${(i*43)%300}" r="${2+(i%3)}" fill="#fff"/>`).join("") + `<circle cx="330" cy="70" r="30" fill="#fff3b0"/><circle cx="318" cy="62" r="26" fill="${skies[kind]}"/>`;
+  else bg += sun();
+  bg += cloud(90, 66) + cloud(250, 44, .7);
+  if (kind === "fish" || kind === "boat") bg += `<path d="M0 290 Q60 262 120 290 T240 290 T360 290 T480 290 V400 H0Z" fill="#2bb3e0"/><path d="M0 330 Q60 306 120 330 T240 330 T360 330 T480 330 V400 H0Z" fill="#1d8fc2"/>`;
+  else if (kind !== "rocket") bg += `<ellipse cx="70" cy="420" rx="230" ry="120" fill="#7ed957"/><ellipse cx="350" cy="430" rx="240" ry="130" fill="#4fc94f"/>`;
+  const c = {
+    fox: `<path d="M118 300 Q60 250 92 196 Q140 226 150 282Z" fill="#e8722a"/><path d="M92 196 Q112 214 118 238 Q96 232 92 196Z" fill="#fff"/>
+      <ellipse cx="212" cy="292" rx="78" ry="66" fill="#f28c38"/><ellipse cx="212" cy="312" rx="44" ry="42" fill="#fff3e0"/>
+      <path d="M146 168 L132 96 L196 132Z" fill="#f28c38"/><path d="M278 168 L292 96 L228 132Z" fill="#f28c38"/>
+      <path d="M152 152 L144 114 L182 134Z" fill="#7a3b12"/><path d="M272 152 L280 114 L242 134Z" fill="#7a3b12"/>
+      <circle cx="212" cy="196" r="72" fill="#f28c38"/><ellipse cx="212" cy="228" rx="42" ry="34" fill="#fff"/>
+      ${eye(182,190,8)}${eye(242,190,8)}<ellipse cx="212" cy="216" rx="13" ry="9" fill="#333"/>${smile(212,232,30)}
+      <circle cx="152" cy="222" r="13" fill="#ffb3ba"/><circle cx="272" cy="222" r="13" fill="#ffb3ba"/>`,
+    rocket: `<ellipse cx="200" cy="368" rx="150" ry="34" fill="#4a4a9e"/>
+      <path d="M200 52 Q262 130 252 248 L148 248 Q138 130 200 52Z" fill="#f4f6fb"/>
+      <path d="M200 52 Q232 92 244 140 L156 140 Q168 92 200 52Z" fill="#ff5a5f"/>
+      <circle cx="200" cy="186" r="34" fill="#7fd8f7" stroke="#b9c4d6" stroke-width="9"/>${eye(188,182,6)}${eye(212,182,6)}${smile(200,198,24)}
+      <path d="M150 222 Q102 262 104 318 L154 282Z" fill="#ff5a5f"/><path d="M250 222 Q298 262 296 318 L246 282Z" fill="#ff5a5f"/>
+      <path d="M176 252 Q200 340 224 252 Q212 276 200 276 Q188 276 176 252Z" fill="#ffb340"/>
+      <path d="M188 254 Q200 308 212 254Z" fill="#ffd23f"/>`,
+    fish: `<path d="M96 210 L30 150 Q52 210 30 272Z" fill="#ff8a3d"/>
+      <ellipse cx="208" cy="212" rx="118" ry="82" fill="#ffb340"/>
+      <path d="M168 140 Q208 104 252 140 Q208 158 168 140Z" fill="#ff8a3d"/>
+      <path d="M150 150 Q128 212 150 276" stroke="#ff8a3d" stroke-width="17" fill="none"/>
+      <path d="M206 138 Q186 212 206 288" stroke="#ff8a3d" stroke-width="17" fill="none"/>
+      ${eye(262,192,10)}${smile(292,224,30)}<circle cx="238" cy="230" r="14" fill="#ffb3ba"/>
+      <circle cx="330" cy="120" r="13" fill="#ffffff88"/><circle cx="356" cy="88" r="9" fill="#ffffff88"/><circle cx="318" cy="72" r="7" fill="#ffffff88"/>
+      <path d="M52 400 Q40 340 62 306 Q78 348 70 400Z" fill="#2bb34a"/><path d="M344 400 Q356 336 334 302 Q318 350 326 400Z" fill="#2bb34a"/>`,
+    dino: `<path d="M96 300 Q30 286 44 224 Q96 244 128 272Z" fill="#43b581"/>
+      <ellipse cx="196" cy="282" rx="86" ry="74" fill="#5ad66f"/><ellipse cx="208" cy="300" rx="46" ry="50" fill="#eaffd0"/>
+      <path d="M150 222 L172 186 L194 222Z" fill="#ffb340"/><path d="M196 212 L218 176 L240 212Z" fill="#ffb340"/>
+      <circle cx="272" cy="176" r="58" fill="#5ad66f"/><ellipse cx="310" cy="198" rx="40" ry="30" fill="#7ee08a"/>
+      ${eye(262,162,9)}<circle cx="326" cy="188" r="5" fill="#2b7a4a"/><path d="M292 214 Q316 226 338 210" stroke="#2b7a4a" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M300 218 l7 14 8-13Z" fill="#fff"/><circle cx="240" cy="196" r="13" fill="#ffb3ba"/>
+      <rect x="140" y="338" width="34" height="42" rx="14" fill="#43b581"/><rect x="226" y="338" width="34" height="42" rx="14" fill="#43b581"/>
+      <ellipse cx="282" cy="282" rx="16" ry="30" fill="#43b581" transform="rotate(-24 282 282)"/>`,
+    cat: `<path d="M292 320 Q356 300 344 236" stroke="#8a7bd8" stroke-width="26" fill="none" stroke-linecap="round"/>
+      <ellipse cx="200" cy="300" rx="80" ry="62" fill="#a593e8"/><ellipse cx="200" cy="316" rx="44" ry="40" fill="#efeaff"/>
+      <path d="M138 160 L126 88 L192 124Z" fill="#a593e8"/><path d="M262 160 L274 88 L208 124Z" fill="#a593e8"/>
+      <path d="M146 142 L140 108 L176 126Z" fill="#ffb3d9"/><path d="M254 142 L260 108 L224 126Z" fill="#ffb3d9"/>
+      <circle cx="200" cy="196" r="74" fill="#b3a4f0"/>
+      ${eye(170,190,8)}${eye(230,190,8)}<path d="M192 214 h16 l-8 10Z" fill="#ff7aa8"/>${smile(200,232,28)}
+      <g stroke="#6b5ca8" stroke-width="4" stroke-linecap="round"><line x1="112" y1="212" x2="152" y2="220"/><line x1="114" y1="234" x2="152" y2="230"/><line x1="288" y1="212" x2="248" y2="220"/><line x1="286" y1="234" x2="248" y2="230"/></g>
+      <circle cx="140" cy="226" r="12" fill="#ffb3d9"/><circle cx="260" cy="226" r="12" fill="#ffb3d9"/>`,
+    car: `<rect x="58" y="238" width="284" height="78" rx="34" fill="#ff5a5f"/>
+      <path d="M112 244 Q136 168 200 164 Q272 168 296 244Z" fill="#ff7a7e"/>
+      <path d="M132 236 Q148 184 192 180 L192 236Z" fill="#b8ecff"/><path d="M208 180 Q254 184 274 236 L208 236Z" fill="#b8ecff"/>
+      ${eye(164,212,7)}${eye(240,212,7)}${smile(200,268,34)}
+      <circle cx="116" cy="318" r="36" fill="#333"/><circle cx="116" cy="318" r="17" fill="#dfe6f2"/>
+      <circle cx="288" cy="318" r="36" fill="#333"/><circle cx="288" cy="318" r="17" fill="#dfe6f2"/>
+      <circle cx="76" cy="272" r="13" fill="#ffd23f"/><circle cx="328" cy="272" r="13" fill="#ffd23f"/>
+      <rect x="30" y="352" width="340" height="16" rx="8" fill="#8a8a9e"/>`,
+    boat: `<path d="M200 84 L200 258 L306 258Z" fill="#ffffff"/><path d="M186 120 L186 258 L104 258Z" fill="#ffd23f"/>
+      <rect x="194" y="70" width="12" height="196" rx="6" fill="#8a5a2b"/>
+      <path d="M206 70 l44 14 -44 16Z" fill="#ff5a5f"/>
+      <path d="M66 272 L334 272 L296 338 Q200 362 104 338Z" fill="#e8722a"/>
+      <rect x="66" y="262" width="268" height="20" rx="10" fill="#c25a1e"/>
+      ${eye(176,306,7)}${eye(224,306,7)}${smile(200,320,28)}`,
+    flower: `<path d="M200 400 Q192 300 200 226" stroke="#2bb34a" stroke-width="16" fill="none"/>
+      <path d="M198 322 Q130 300 116 248 Q182 252 198 322Z" fill="#43c94f"/><path d="M202 348 Q270 326 284 274 Q218 278 202 348Z" fill="#43c94f"/>
+      ${[0,60,120,180,240,300].map(a=>{const r=a*Math.PI/180;return `<ellipse cx="${200+Math.cos(r)*72}" cy="${158+Math.sin(r)*72}" rx="46" ry="34" fill="#ff7aa8" transform="rotate(${a} ${200+Math.cos(r)*72} ${158+Math.sin(r)*72})"/>`}).join("")}
+      <circle cx="200" cy="158" r="56" fill="#ffd23f"/>${eye(180,150,8)}${eye(220,150,8)}${smile(200,168,30)}
+      <circle cx="158" cy="176" r="11" fill="#ffb3ba"/><circle cx="242" cy="176" r="11" fill="#ffb3ba"/>`,
+    bird: `<path d="M116 282 L52 330 L128 330Z" fill="#2b8fd8"/>
+      <ellipse cx="208" cy="252" rx="88" ry="96" fill="#4db8ff"/><ellipse cx="216" cy="282" rx="50" ry="60" fill="#eaf7ff"/>
+      <path d="M150 220 Q96 262 138 322 Q188 292 186 232Z" fill="#2b8fd8"/>
+      <path d="M186 128 Q200 92 228 108 Q210 118 214 140Z" fill="#ff5a5f"/>
+      ${eye(238,196,10)}<path d="M282 214 L332 232 L280 252Z" fill="#ffb340"/>
+      <circle cx="206" cy="232" r="14" fill="#ffb3ba"/>
+      <path d="M186 348 v24 M226 348 v24" stroke="#e08a1f" stroke-width="8" stroke-linecap="round"/>`,
+    house: `<rect x="104" y="196" width="192" height="150" rx="10" fill="#fff3d6"/>
+      <path d="M78 206 L200 104 L322 206Z" fill="#ff5a5f"/>
+      <rect x="262" y="116" width="34" height="58" fill="#c25a1e"/>
+      <rect x="176" y="262" width="52" height="84" rx="24" fill="#8a5a2b"/><circle cx="216" cy="306" r="6" fill="#ffd23f"/>
+      <rect x="122" y="228" width="42" height="42" rx="10" fill="#b8ecff" stroke="#8a5a2b" stroke-width="6"/>
+      <rect x="238" y="228" width="42" height="42" rx="10" fill="#b8ecff" stroke="#8a5a2b" stroke-width="6"/>
+      ${eye(143,246,5)}${eye(259,246,5)}${smile(200,240,26)}
+      <circle cx="86" cy="338" r="20" fill="#ff7aa8"/><circle cx="322" cy="338" r="20" fill="#ffd23f"/>`,
+    cow: `<ellipse cx="200" cy="286" rx="96" ry="72" fill="#fff"/><ellipse cx="156" cy="262" rx="34" ry="26" fill="#5a4a42"/><ellipse cx="252" cy="306" rx="30" ry="24" fill="#5a4a42"/>
+      <path d="M128 150 Q100 118 76 132 Q92 168 126 172Z" fill="#ffe9c9"/><path d="M272 150 Q300 118 324 132 Q308 168 274 172Z" fill="#ffe9c9"/>
+      <ellipse cx="112" cy="196" rx="34" ry="20" fill="#ffb3d9" transform="rotate(-24 112 196)"/><ellipse cx="288" cy="196" rx="34" ry="20" fill="#ffb3d9" transform="rotate(24 288 196)"/>
+      <circle cx="200" cy="196" r="76" fill="#fff"/><ellipse cx="200" cy="240" rx="48" ry="36" fill="#ffc9d9"/>
+      ${eye(168,186,8)}${eye(232,186,8)}<circle cx="182" cy="238" r="7" fill="#c25a7a"/><circle cx="218" cy="238" r="7" fill="#c25a7a"/>${smile(200,256,26)}
+      <rect x="176" y="262" width="48" height="30" rx="12" fill="#ffd23f"/><circle cx="200" cy="292" r="10" fill="#ffb340"/>`,
+    owl: `<path d="M120 348 Q200 322 280 348 L280 368 Q200 344 120 368Z" fill="#8a5a2b"/>
+      <ellipse cx="200" cy="238" rx="92" ry="112" fill="#8a6bd8"/><ellipse cx="200" cy="282" rx="54" ry="62" fill="#efeaff"/>
+      <path d="M124 150 L104 96 L162 122Z" fill="#8a6bd8"/><path d="M276 150 L296 96 L238 122Z" fill="#8a6bd8"/>
+      <circle cx="162" cy="196" r="36" fill="#fff"/><circle cx="238" cy="196" r="36" fill="#fff"/>
+      ${eye(162,196,13)}${eye(238,196,13)}<path d="M186 232 h28 l-14 18Z" fill="#ffb340"/>
+      <path d="M112 238 Q74 286 112 330 Q140 282 132 244Z" fill="#6b4fc0"/><path d="M288 238 Q326 286 288 330 Q260 282 268 244Z" fill="#6b4fc0"/>`,
+  };
+  return bg + (c[kind] || c.fox);
 }
-function bestText(game) {
-  const values = Object.values(progress.best[game] || {});
-  if (!values.length) return "Belum dimainkan";
-  const best = Math.max(...values);
-  return `Bintang terbaik: ${"★".repeat(best)}${"☆".repeat(3 - best)}`;
-}
-function updateBestLabels() {
-  $("jigsaw-best").textContent = bestText("jigsaw");
-  $("shape-best").textContent = bestText("shapes");
-}
+const sceneSVG = (kind, vb = "0 0 400 400") => `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sceneInner(kind)}</svg>`;
+
+const SHAPES = {
+  circle: "M50 4 a46 46 0 1 1 -0.1 0Z",
+  heart: "M50 88 C20 62 6 44 6 28 C6 12 18 4 30 4 C40 4 47 10 50 18 C53 10 60 4 70 4 C82 4 94 12 94 28 C94 44 80 62 50 88Z",
+  diamond: "M50 2 L96 50 L50 98 L4 50Z",
+  star: "M50 2 L62 36 L98 38 L70 60 L80 96 L50 74 L20 96 L30 60 L2 38 L38 36Z",
+  triangle: "M50 6 L96 90 L4 90Z",
+  square: "M10 10 H90 V90 H10Z",
+  hexagon: "M50 2 L92 26 V74 L50 98 L8 74 V26Z",
+  moon: "M66 4 A46 46 0 1 0 66 96 A36 36 0 1 1 66 4Z",
+  flower: "M50 34 a16 16 0 1 1 0.1 0 M50 66 a16 16 0 1 1 0.1 0 M34 50 a16 16 0 1 1 0.1 0 M66 50 a16 16 0 1 1 0.1 0",
+};
+const shapeSVG = (name, fill, size = 76) => name === "flower"
+  ? `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">${[0,72,144,216,288].map(deg=>{const r=deg*Math.PI/180;return `<circle cx="${50+Math.cos(r)*27}" cy="${50+Math.sin(r)*27}" r="21" fill="${fill}"/>`}).join("")}<circle cx="50" cy="50" r="17" fill="#ffd23f"/></svg>`
+  : `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><path d="${SHAPES[name]}" fill="${fill}" stroke="#00000022" stroke-width="3" stroke-linejoin="round"/><ellipse cx="36" cy="30" rx="13" ry="8" fill="#ffffff55" transform="rotate(-24 36 30)"/></svg>`;
+const SHAPE_NAMES = { circle:"lingkaran", heart:"hati", diamond:"belah ketupat", star:"bintang", triangle:"segitiga", square:"persegi", hexagon:"segi enam", moon:"bulan", flower:"bunga" };
+
+const FACES = {
+  pig: `<circle cx="50" cy="54" r="40" fill="#ffb3d9"/><path d="M22 30 L16 8 L40 20Z" fill="#ffb3d9"/><path d="M78 30 L84 8 L60 20Z" fill="#ffb3d9"/><ellipse cx="50" cy="62" rx="17" ry="13" fill="#ff8fc0"/><circle cx="44" cy="62" r="3.4" fill="#c25a7a"/><circle cx="56" cy="62" r="3.4" fill="#c25a7a"/>${eye(34,44,5)}${eye(66,44,5)}`,
+  cow: `<circle cx="50" cy="54" r="40" fill="#fff"/><ellipse cx="30" cy="34" rx="15" ry="11" fill="#5a4a42"/><path d="M18 26 Q6 12 2 22 Q10 36 20 36Z" fill="#ffe9c9"/><path d="M82 26 Q94 12 98 22 Q90 36 80 36Z" fill="#ffe9c9"/><ellipse cx="50" cy="70" rx="20" ry="15" fill="#ffc9d9"/><circle cx="43" cy="70" r="3.4" fill="#c25a7a"/><circle cx="57" cy="70" r="3.4" fill="#c25a7a"/>${eye(34,48,5)}${eye(66,48,5)}`,
+  lion: `${[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return `<circle cx="${50+Math.cos(r)*38}" cy="${52+Math.sin(r)*38}" r="15" fill="#e8722a"/>`}).join("")}<circle cx="50" cy="52" r="36" fill="#ffd23f"/>${eye(37,47,5)}${eye(63,47,5)}<path d="M44 60 h12 l-6 7Z" fill="#c25a1e"/>${smile(50,70,20)}`,
+  frog: `<circle cx="50" cy="58" r="38" fill="#5ad66f"/><circle cx="30" cy="26" r="15" fill="#5ad66f"/><circle cx="70" cy="26" r="15" fill="#5ad66f"/><circle cx="30" cy="26" r="10" fill="#fff"/><circle cx="70" cy="26" r="10" fill="#fff"/>${eye(30,26,5.5)}${eye(70,26,5.5)}${smile(50,64,34)}<circle cx="26" cy="64" r="8" fill="#ffb3ba"/><circle cx="74" cy="64" r="8" fill="#ffb3ba"/>`,
+  cat: `<path d="M24 36 L18 8 L44 24Z" fill="#a593e8"/><path d="M76 36 L82 8 L56 24Z" fill="#a593e8"/><circle cx="50" cy="56" r="39" fill="#b3a4f0"/>${eye(35,50,5)}${eye(65,50,5)}<path d="M45 62 h10 l-5 6Z" fill="#ff7aa8"/>${smile(50,72,20)}`,
+  bear: `<circle cx="24" cy="26" r="15" fill="#b07a45"/><circle cx="76" cy="26" r="15" fill="#b07a45"/><circle cx="24" cy="26" r="7" fill="#e8c39a"/><circle cx="76" cy="26" r="7" fill="#e8c39a"/><circle cx="50" cy="56" r="39" fill="#c98d54"/><ellipse cx="50" cy="68" rx="18" ry="14" fill="#e8c39a"/>${eye(35,48,5)}${eye(65,48,5)}<ellipse cx="50" cy="62" rx="7" ry="5" fill="#5a3a1e"/>${smile(50,72,20)}`,
+  panda: `<circle cx="24" cy="26" r="15" fill="#333"/><circle cx="76" cy="26" r="15" fill="#333"/><circle cx="50" cy="56" r="39" fill="#fff"/><ellipse cx="34" cy="48" rx="11" ry="14" fill="#333" transform="rotate(-18 34 48)"/><ellipse cx="66" cy="48" rx="11" ry="14" fill="#333" transform="rotate(18 66 48)"/>${eye(34,48,4.5)}${eye(66,48,4.5)}<ellipse cx="50" cy="64" rx="7" ry="5" fill="#333"/>${smile(50,74,20)}`,
+  chick: `<path d="M42 18 Q50 2 58 18 Q50 12 42 18Z" fill="#ffb340"/><circle cx="50" cy="56" r="39" fill="#ffe873"/>${eye(35,50,5)}${eye(65,50,5)}<path d="M40 62 L60 62 L50 76Z" fill="#ff8a3d"/><circle cx="26" cy="66" r="8" fill="#ffb3ba"/><circle cx="74" cy="66" r="8" fill="#ffb3ba"/>`,
+};
+const faceSVG = (name) => `<svg viewBox="0 0 100 100" aria-hidden="true">${FACES[name]}</svg>`;
+const FACE_NAMES = { pig:"babi", cow:"sapi", lion:"singa", frog:"katak", cat:"kucing", bear:"beruang", panda:"panda", chick:"anak ayam" };
+
+/* ================= STATE & SUARA ================= */
+const GAMES = [
+  { id:"jigsaw", name:"Susun Jigsaw", art:"fox", instruction:"Seret potongan dari nampan kanan ke papan. Bisa juga sentuh potongan, lalu sentuh tempatnya." },
+  { id:"match", name:"Cocokkan Bentuk", art:"match", instruction:"Seret bentuk dari nampan kuning ke lubang yang sama di gambar." },
+  { id:"part", name:"Susun Bagian", art:"dino", instruction:"Seret bagian tubuh ke bayangan hewan sampai hewannya utuh!" },
+  { id:"path", name:"Cari Jalan", art:"path", instruction:"Sentuh petak berikutnya untuk berjalan sampai ke bintang. Hati-hati pohon!" },
+  { id:"sudoku", name:"Sudoku Hewan", art:"sudoku", instruction:"Pilih wajah hewan, lalu sentuh kotak kosong. Setiap baris dan kolom harus beda semua." },
+  { id:"clock", name:"Putar Gambar", art:"cow", instruction:"Sentuh potongan untuk memutarnya sampai gambarnya utuh dan benar." },
+];
+let state = { sound:true, games:{} };
+try { const s = JSON.parse(localStorage.getItem("puzzle-pals-v2")); if (s && s.games) state = s; } catch {}
+for (const g of GAMES) state.games[g.id] ||= { unlocked:1, stars:{} };
+const save = () => localStorage.setItem("puzzle-pals-v2", JSON.stringify(state));
+const doneCount = (id) => Object.keys(state.games[id].stars).length;
+const totalStars = () => GAMES.reduce((n,g)=>n+Object.values(state.games[g.id].stars).reduce((a,b)=>a+b,0),0);
 
 let audioCtx = null;
-function tone(freq, start, dur, type = "sine", gain = 0.12) {
-  if (!progress.sound) return;
+function tone(freq, t0, dur, type="sine", vol=.16) {
+  if (!state.sound) return;
   try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const amp = audioCtx.createGain();
-    osc.type = type; osc.frequency.value = freq;
-    const t = audioCtx.currentTime + start;
-    amp.gain.setValueAtTime(0.0001, t);
-    amp.gain.exponentialRampToValueAtTime(gain, t + 0.02);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(amp).connect(audioCtx.destination);
-    osc.start(t); osc.stop(t + dur + 0.05);
-  } catch { /* audio tidak tersedia */ }
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, audioCtx.currentTime + t0);
+    g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + t0 + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(audioCtx.currentTime + t0); o.stop(audioCtx.currentTime + t0 + dur);
+  } catch {}
 }
 const sfx = {
-  pick: () => tone(520, 0, 0.12, "triangle", 0.06),
-  good: () => { tone(659, 0, 0.16, "triangle"); tone(880, 0.1, 0.22, "triangle"); },
-  bad: () => tone(220, 0, 0.22, "sine", 0.08),
-  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.3, "triangle", 0.13)),
+  good: () => { tone(660,0,.14); tone(880,.1,.2); },
+  bad: () => tone(220,0,.22,"triangle",.1),
+  tap: () => tone(520,0,.07,"triangle",.08),
+  win: () => [523,659,784,1047].forEach((f,i)=>tone(f,i*.13,.3)),
 };
 
-function confetti() {
-  if (reducedMotion) return;
-  const layer = $("confetti-layer");
-  const colors = ["#FF5A5F", "#FFD23F", "#167A6E", "#63CCFF", "#FF9F1C", "#9B5DE5"];
-  for (let i = 0; i < 70; i++) {
-    const el = document.createElement("span");
-    el.className = "confetti";
-    el.style.left = `${Math.random() * 100}%`;
-    el.style.background = colors[i % colors.length];
-    el.style.animationDelay = `${Math.random() * 0.5}s`;
-    el.style.animationDuration = `${2.2 + Math.random() * 1.4}s`;
-    layer.appendChild(el);
-    setTimeout(() => el.remove(), 4500);
-  }
-}
-
-/* ---------------- Util ---------------- */
-const shuffle = (arr) => {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-};
-const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
-const easeOutBack = (t) => { const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-
-const tweens = new Set();
-function tween({ dur = 350, ease = easeOutCubic, update, done }) {
-  if (reducedMotion) dur = Math.min(dur, 60);
-  const start = performance.now();
-  const item = { step(now) {
-    const t = Math.min(1, (now - start) / dur);
-    update(ease(t), t);
-    if (t >= 1) { tweens.delete(item); done && done(); }
-  } };
-  tweens.add(item);
-  return item;
-}
-function moveTo(obj, target, dur = 350, done) {
-  const from = obj.position.clone();
-  tween({ dur, update: (e) => obj.position.lerpVectors(from, target, e), done });
-}
-function pop(obj) {
-  const base = obj.userData.baseScale || 1;
-  tween({ dur: 380, ease: easeOutBack, update: (e) => {
-    const s = base * (0.8 + 0.2 * e);
-    obj.scale.set(s, base * (1.14 - 0.14 * e), base);
-  }, done: () => obj.scale.setScalar(base) });
-}
-
-/* ---------------- Scene dasar ---------------- */
-function makeScene(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#63CCFF");
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-  camera.position.set(0, 0, 16);
-  scene.add(new THREE.AmbientLight(0xffffff, 1.15));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(5, 8, 10);
-  scene.add(sun);
-  decorate(scene);
-  return { renderer, scene, camera, canvas };
-}
-function decorate(scene) {
-  const g = new THREE.Group();
-  const sunMesh = new THREE.Mesh(new THREE.CircleGeometry(0.85, 40), new THREE.MeshBasicMaterial({ color: "#FFD23F" }));
-  sunMesh.position.set(6.4, 3.6, -3); g.add(sunMesh);
-  const cloudMat = new THREE.MeshBasicMaterial({ color: "#FFFFFF", transparent: true, opacity: 0.92 });
-  [[-5.8, 3.7], [0.6, 4.15], [-2.6, 3.2]].forEach(([x, y]) => {
-    const cloud = new THREE.Group();
-    [[0, 0, 0.62], [0.62, 0.08, 0.48], [-0.6, 0.05, 0.45]].forEach(([cx, cy, r]) => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), cloudMat);
-      m.position.set(cx, cy, 0); m.scale.z = 0.35; cloud.add(m);
-    });
-    cloud.position.set(x, y, -3); g.add(cloud);
-  });
-  const hill = (color, y, z, sx) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(6, 40, 20), new THREE.MeshBasicMaterial({ color }));
-    m.position.set(0, y, z); m.scale.set(sx, 0.42, 0.2); g.add(m);
-  };
-  hill("#8BE08B", -6.4, -2.6, 1.7);
-  hill("#54C46E", -7.1, -2.2, 1.9);
-  scene.add(g);
-}
-function panel(w, h, color = "#FFF4E0") {
-  const group = new THREE.Group();
-  const border = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, h + 0.18, 0.12),
-    new THREE.MeshStandardMaterial({ color: "#2A2A4A", roughness: 0.7 }));
-  border.position.z = -0.08;
-  const face = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.14),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
-  group.add(border, face);
-  return group;
-}
-function fitCamera(game, viewW, viewH) {
-  const { camera, renderer, canvas } = game;
-  const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  const fov = THREE.MathUtils.degToRad(camera.fov / 2);
-  const distH = (viewH / 2) / Math.tan(fov);
-  const distW = (viewW / 2) / (Math.tan(fov) * camera.aspect);
-  camera.position.z = Math.max(distH, distW) + 0.4;
-  camera.updateProjectionMatrix();
-}
-
-/* ---------------- Engine drag/tap/keyboard bersama ----------------
-   pieces: [{mesh, id, name, home:Vector3, placed}]
-   slots:  [{mesh, id, name, pos:Vector3}]  — cocok bila id sama.     */
-class BoardGame {
-  constructor(canvas, statusEl, progressEl, opts) {
-    this.canvas = canvas; this.statusEl = statusEl; this.progressEl = progressEl;
-    this.opts = opts;
-    Object.assign(this, makeScene(canvas));
-    this.raycaster = new THREE.Raycaster();
-    this.pointer = new THREE.Vector2();
-    this.pieces = []; this.slots = [];
-    this.selected = null; this.dragging = null; this.hintOn = false; this.hintTarget = null;
-    this.mistakes = 0; this.hintsUsed = 0; this.finished = false;
-    this.kbPiece = 0; this.kbSlot = 0; this.kbMode = "piece";
-    this.active = false; this.raf = 0;
-    this.bindPointer(); this.bindKeyboard();
-    new ResizeObserver(() => { if (this.active && this.layout) this.layout(); }).observe(canvas.parentElement);
-  }
-  say(msg) { this.statusEl.textContent = msg; }
-  placedCount() { return this.pieces.filter((p) => p.placed).length; }
-  syncProgress() {
-    this.progressEl.textContent = `${this.placedCount()} dari ${this.pieces.length} ${this.opts.unit}`;
-    this.canvas.dataset.placed = String(this.placedCount());
-    this.canvas.dataset.total = String(this.pieces.length);
-  }
-  resetState() {
-    this.selected = null; this.dragging = null; this.mistakes = 0; this.hintsUsed = 0;
-    this.finished = false; this.kbMode = "piece"; this.kbPiece = 0; this.kbSlot = 0;
-    delete this.canvas.dataset.selected; delete this.canvas.dataset.kbFocus;
-  }
-  start() { this.active = true; this.layout(); cancelAnimationFrame(this.raf); this.loop(); }
-  stop() { this.active = false; cancelAnimationFrame(this.raf); }
-  loop = () => {
-    if (!this.active) return;
-    this.raf = requestAnimationFrame(this.loop);
-    const now = performance.now();
-    [...tweens].forEach((t) => t.step(now));
-    if (!reducedMotion) {
-      const t = now / 1000;
-      this.pieces.forEach((p, i) => {
-        if (!p.placed && p !== this.dragging && p !== this.selected)
-          p.mesh.position.y = p.home.y + Math.sin(t * 2 + i * 1.3) * 0.045;
-      });
-      if (this.hintTarget && this.hintOn)
-        this.hintTarget.scale.setScalar((this.hintTarget.userData.baseScale || 1) * (1 + Math.sin(t * 5) * 0.09));
+/* ================= LOADING DINO 3D ================= */
+let dinoAnim = null;
+async function startDino() {
+  $("dino-fallback").innerHTML = sceneSVG("dino");
+  try {
+    const THREE = await import("./vendor/three.module.min.js");
+    const canvas = $("dino-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true });
+    renderer.setSize(280, 210);
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(38, 280/210, .1, 50); cam.position.set(0, 1.15, 6.4); cam.lookAt(0,.7,0);
+    scene.add(new THREE.AmbientLight(0xffffff, 1.15));
+    const dir = new THREE.DirectionalLight(0xffffff, 1.6); dir.position.set(3,5,4); scene.add(dir);
+    const mat = (c) => new THREE.MeshStandardMaterial({ color:c, roughness:.55 });
+    const dino = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1.05, 28, 22), mat(0x5ad66f));
+    body.scale.set(1.15,.95,.9); body.position.y = .95; dino.add(body);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(.78, 24, 18), mat(0xeaffd0));
+    belly.scale.set(.85,.9,.55); belly.position.set(.28,.82,.52); dino.add(belly);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.68, 28, 22), mat(0x5ad66f));
+    head.position.set(1.05, 1.95, 0); dino.add(head);
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(.42, 22, 16), mat(0x7ee08a));
+    snout.scale.set(1.1,.72,.85); snout.position.set(1.58, 1.78, 0); dino.add(snout);
+    for (const z of [-.3,.3]) {
+      const eyeM = new THREE.Mesh(new THREE.SphereGeometry(.135, 14, 12), mat(0x222222));
+      eyeM.position.set(1.56, 2.16, z*1.12); dino.add(eyeM);
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 10), mat(0xffb3ba));
+      cheek.scale.z = .4; cheek.position.set(1.3, 1.86, z*1.55); dino.add(cheek);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(.24,.3,.75,14), mat(0x43b581));
+      leg.position.set(z>0?.45:-.5, .32, z); dino.add(leg);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(.11,.14,.55,12), mat(0x43b581));
+      arm.position.set(.95, 1.05, z*1.5); arm.rotation.z = -.7; dino.add(arm);
     }
-    this.renderer.render(this.scene, this.camera);
-  };
-  setPointer(event) {
-    const rect = this.canvas.getBoundingClientRect();
-    this.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    this.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-  }
-  pointerWorld(event) {
-    this.setPointer(event);
-    const out = new THREE.Vector3();
-    this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), out);
-    return out;
-  }
-  pick(event, items) {
-    this.setPointer(event);
-    const hits = this.raycaster.intersectObjects(items.map((i) => i.mesh), true);
-    if (!hits.length) return null;
-    let obj = hits[0].object;
-    while (obj && !items.some((i) => i.mesh === obj)) obj = obj.parent;
-    return items.find((i) => i.mesh === obj) || null;
-  }
-  openSlots() { return this.slots.filter((s) => !this.pieces.some((p) => p.placed && p.id === s.id)); }
-  nearestSlot(pos, maxDist) {
-    let best = null, bestD = maxDist;
-    this.openSlots().forEach((s) => {
-      const d = Math.hypot(pos.x - s.pos.x, pos.y - s.pos.y);
-      if (d < bestD) { bestD = d; best = s; }
-    });
-    return best;
-  }
-  select(piece) {
-    if (this.selected && this.selected !== piece) this.deselect(false);
-    this.selected = piece;
-    piece.mesh.scale.setScalar((piece.mesh.userData.baseScale || 1) * 1.1);
-    piece.mesh.position.z = 0.85;
-    this.canvas.dataset.selected = piece.name;
-    this.say(`${piece.name} dipilih. Sekarang sentuh tempatnya.`);
-    this.refreshHint();
-  }
-  deselect(announce = true) {
-    if (!this.selected) return;
-    const p = this.selected; this.selected = null;
-    p.mesh.scale.setScalar(p.mesh.userData.baseScale || 1);
-    if (!p.placed) moveTo(p.mesh, p.home.clone().setZ(0.45), 260);
-    delete this.canvas.dataset.selected;
-    if (announce) this.say("Pilihan dibatalkan.");
-  }
-  clearSelection(piece) {
-    if (this.selected === piece) this.selected = null;
-    piece.mesh.scale.setScalar(piece.mesh.userData.baseScale || 1);
-    delete this.canvas.dataset.selected;
-  }
-  tryPlace(piece, slot) {
-    if (!piece || !slot || piece.placed) return false;
-    if (piece.id === slot.id) {
-      piece.placed = true;
-      this.clearSelection(piece);
-      const target = slot.pos.clone(); target.z = this.opts.snapZ;
-      moveTo(piece.mesh, target, 280, () => pop(piece.mesh));
-      sfx.good();
-      this.say(`Benar! ${piece.name} sudah terpasang. ${this.placedCount()} dari ${this.pieces.length} selesai.`);
-      this.syncProgress(); this.refreshHint();
-      if (this.placedCount() === this.pieces.length) this.finish();
-      return true;
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(.42, 1.7, 16), mat(0x43b581));
+    tail.rotation.z = 1.95; tail.position.set(-1.45, .95, 0); dino.add(tail);
+    for (let i=0;i<4;i++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(.2,.48,10), mat(0xffb340));
+      spike.position.set(.62-i*.48, 2.08-i*.15, 0); dino.add(spike);
     }
-    this.mistakes++;
-    sfx.bad();
-    this.say(`Belum pas. ${piece.name} bukan untuk ${slot.name}. Coba tempat lain ya.`);
-    const home = piece.home.clone(); home.z = 0.45;
-    const from = piece.mesh.position.clone();
-    const mid = from.clone(); mid.x += (from.x < slot.pos.x ? -0.35 : 0.35);
-    tween({ dur: 340, update: (e) => {
-      if (e < 0.4) piece.mesh.position.lerpVectors(from, mid, e / 0.4);
-      else piece.mesh.position.lerpVectors(mid, home, (e - 0.4) / 0.6);
-    } });
-    this.clearSelection(piece);
-    return false;
-  }
-  finish() {
-    if (this.finished) return;
-    this.finished = true;
-    const stars = this.mistakes === 0 && this.hintsUsed === 0 ? 3 : (this.mistakes <= 3 ? 2 : 1);
-    setTimeout(() => { sfx.win(); confetti(); this.opts.onWin(stars); }, reducedMotion ? 150 : 650);
-  }
-  refreshHint() { /* di-override per game */ }
-  toggleHint(btn) {
-    this.hintOn = !this.hintOn;
-    btn.setAttribute("aria-pressed", String(this.hintOn));
-    if (this.hintOn) this.hintsUsed++;
-    this.refreshHint(true);
-  }
-  bindPointer() {
-    let downAt = 0, downPos = null, moved = false;
-    this.canvas.addEventListener("pointerdown", (event) => {
-      if (this.finished) return;
-      try { this.canvas.setPointerCapture(event.pointerId); } catch { /* noop */ }
-      downAt = performance.now(); downPos = { x: event.clientX, y: event.clientY }; moved = false;
-      const piece = this.pick(event, this.pieces.filter((p) => !p.placed));
-      if (piece) {
-        this.dragging = piece;
-        this.dragOffset = piece.mesh.position.clone().sub(this.pointerWorld(event));
-        piece.mesh.position.z = 0.95;
-        sfx.pick();
-        return;
-      }
-      const slot = this.pick(event, this.openSlots()) || this.nearestSlot(this.pointerWorld(event), this.opts.tapRadius);
-      if (slot && this.selected) this.tryPlace(this.selected, slot);
-    });
-    this.canvas.addEventListener("pointermove", (event) => {
-      if (!this.dragging) return;
-      if (downPos && Math.hypot(event.clientX - downPos.x, event.clientY - downPos.y) > 9) moved = true;
-      if (!moved) return;
-      const w = this.pointerWorld(event).add(this.dragOffset);
-      this.dragging.mesh.position.set(w.x, w.y, 0.95);
-    });
-    const release = () => {
-      if (!this.dragging) return;
-      const piece = this.dragging; this.dragging = null;
-      if (!moved && performance.now() - downAt < 450) {
-        if (this.selected === piece) this.deselect(); else this.select(piece);
-        return;
-      }
-      const slot = this.nearestSlot(piece.mesh.position, this.opts.snapRadius);
-      if (slot) this.tryPlace(piece, slot);
-      else {
-        this.say(`${piece.name} kembali ke tempat semula.`);
-        moveTo(piece.mesh, piece.home.clone().setZ(0.45), 300);
-        this.clearSelection(piece);
-      }
+    scene.add(dino);
+    $("dino-fallback").style.display = "none";
+    const t0 = performance.now();
+    const loop = (t) => {
+      const s = (t - t0) / 1000;
+      dino.rotation.y = -.38 + Math.sin(s*1.6) * .34;
+      dino.position.y = reduced ? 0 : Math.abs(Math.sin(s*3.2)) * .22;
+      tail.rotation.y = Math.sin(s*4) * .3;
+      renderer.render(scene, cam);
+      dinoAnim = requestAnimationFrame(loop);
     };
-    this.canvas.addEventListener("pointerup", release);
-    this.canvas.addEventListener("pointercancel", release);
-  }
-  bindKeyboard() {
-    this.canvas.addEventListener("keydown", (event) => {
-      if (this.finished) return;
-      const free = this.pieces.filter((p) => !p.placed);
-      if (!free.length) return;
-      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
-        event.preventDefault();
-        const dir = (event.key === "ArrowRight" || event.key === "ArrowDown") ? 1 : -1;
-        if (this.kbMode === "piece") {
-          this.kbPiece = ((this.kbPiece + dir) % free.length + free.length) % free.length;
-          const p = free[this.kbPiece];
-          this.say(`${p.name}. Tekan Enter untuk memilih.`);
-          this.canvas.dataset.kbFocus = p.name;
-          if (!reducedMotion) pop(p.mesh);
-        } else {
-          const open = this.openSlots();
-          this.kbSlot = ((this.kbSlot + dir) % open.length + open.length) % open.length;
-          const s = open[this.kbSlot];
-          this.say(`${s.name}. Tekan Enter untuk memasang ${this.selected ? this.selected.name : ""} di sini.`);
-          this.canvas.dataset.kbFocus = s.name;
-          this.flashSlot(s);
-        }
-      } else if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        if (this.kbMode === "piece") {
-          const p = free[Math.min(this.kbPiece, free.length - 1)];
-          this.select(p); this.kbMode = "slot"; this.kbSlot = 0;
-          const open = this.openSlots();
-          if (open[0]) {
-            this.say(`${p.name} dipilih. ${open[0].name}. Gunakan panah untuk memilih tempat, Enter untuk memasang.`);
-            this.canvas.dataset.kbFocus = open[0].name;
-            this.flashSlot(open[0]);
-          }
-        } else {
-          const open = this.openSlots();
-          const slot = open[Math.min(this.kbSlot, open.length - 1)];
-          const piece = this.selected;
-          this.kbMode = "piece"; this.kbPiece = 0;
-          if (piece && slot) this.tryPlace(piece, slot);
-        }
-      } else if (event.key === "Escape") {
-        this.deselect(); this.kbMode = "piece";
-      }
-    });
-  }
-  flashSlot(slot) {
-    if (reducedMotion) return;
-    const prevTarget = this.hintTarget, prevOn = this.hintOn;
-    this.hintTarget = slot.mesh; this.hintOn = true;
-    setTimeout(() => { slot.mesh.scale.setScalar(slot.mesh.userData.baseScale || 1); this.hintTarget = prevTarget; this.hintOn = prevOn; }, 900);
-  }
+    dinoAnim = requestAnimationFrame(loop);
+  } catch { /* fallback SVG tetap tampil */ }
+}
+function showLoading(text, ms) {
+  return new Promise((res) => {
+    const el = $("loading");
+    $("loading-text").textContent = text;
+    el.classList.remove("fade"); el.style.display = "grid";
+    const fill = $("load-fill"); fill.style.width = "12%";
+    requestAnimationFrame(()=> fill.style.width = "92%");
+    setTimeout(() => {
+      fill.style.width = "100%";
+      setTimeout(() => { el.classList.add("fade"); setTimeout(()=>{ el.style.display="none"; }, reduced?30:460); res(); }, 90);
+    }, ms);
+  });
 }
 
-/* ---------------- Susun Jigsaw ---------------- */
-const PICTURES = {
-  fox: { label: "Rubah", src: "./assets/fox.svg" },
-  rocket: { label: "Roket", src: "./assets/rocket.svg" },
-  fish: { label: "Ikan", src: "./assets/fish.svg" },
-};
-const textureCache = {};
-function loadTexture(src) {
-  if (!textureCache[src]) {
-    textureCache[src] = new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement("canvas");
-        c.width = c.height = 1024;
-        c.getContext("2d").drawImage(img, 0, 0, 1024, 1024);
-        const tex = new THREE.CanvasTexture(c);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 4;
-        resolve(tex);
-      };
-      img.onerror = reject;
-      img.src = src;
-    });
-  }
-  return textureCache[src];
-}
-
-class JigsawGame extends BoardGame {
-  constructor(onWin) {
-    super($("jigsaw-canvas"), $("jigsaw-status"), $("jigsaw-progress"),
-      { unit: "potongan", snapZ: 0.32, snapRadius: 1.05, tapRadius: 1.15, onWin });
-    this.size = 2; this.picture = "fox";
-    this.boardGroup = new THREE.Group(); this.scene.add(this.boardGroup);
-    this.guide = null;
-  }
-  async build() {
-    this.resetState();
-    $("jigsaw-loading").hidden = false;
-    const tex = await loadTexture(PICTURES[this.picture].src);
-    this.boardGroup.clear();
-    this.pieces = []; this.slots = [];
-    const n = this.size;
-    this.boardPanel = panel(5.6, 5.6); this.boardGroup.add(this.boardPanel);
-    this.trayPanel = panel(3.6, 5.6, "#FFE3EC"); this.boardGroup.add(this.trayPanel);
-    // Gambar panduan samar (muncul saat petunjuk menyala)
-    this.guide = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 5.2),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 }));
-    this.guide.position.z = 0.1;
-    this.boardGroup.add(this.guide);
-    const sideMat = new THREE.MeshStandardMaterial({ color: "#FFF4E0", roughness: 0.8 });
-    const order = shuffle([...Array(n * n).keys()]);
-    for (let idx = 0; idx < n * n; idx++) {
-      const row = Math.floor(idx / n), col = idx % n;
-      const name = `Potongan baris ${row + 1} kolom ${col + 1}`;
-      const slotName = `Tempat baris ${row + 1} kolom ${col + 1}`;
-      const crop = tex.clone();
-      crop.needsUpdate = true;
-      crop.repeat.set(1 / n, 1 / n);
-      crop.offset.set(col / n, 1 - (row + 1) / n);
-      // Slot: bayangan samar potongan + bingkai
-      const slotGroup = new THREE.Group();
-      const ghost = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
-        new THREE.MeshBasicMaterial({ map: crop, transparent: true, opacity: 0.22 }));
-      const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)),
-        new THREE.LineBasicMaterial({ color: "#2A2A4A", transparent: true, opacity: 0.45 }));
-      frame.position.z = 0.02;
-      slotGroup.add(ghost, frame);
-      this.boardGroup.add(slotGroup);
-      this.slots.push({ mesh: slotGroup, id: idx, name: slotName, pos: new THREE.Vector3(), row, col });
-      // Potongan 3D bertekstur
-      const faceMat = new THREE.MeshStandardMaterial({ map: crop, roughness: 0.55 });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.2),
-        [sideMat, sideMat, sideMat, sideMat, faceMat, sideMat]);
-      mesh.userData.baseScale = 1;
-      this.boardGroup.add(mesh);
-      this.pieces.push({ mesh, id: idx, name, home: new THREE.Vector3(), placed: false, trayIndex: order.indexOf(idx) });
-    }
-    $("jigsaw-loading").hidden = true;
-    this.syncProgress();
-    this.say(`Puzzle ${PICTURES[this.picture].label} ${n} x ${n} siap. Seret potongan ke papan, atau sentuh potongan lalu tempatnya.`);
-    this.layout();
-    this.refreshHint();
-  }
-  layout() {
-    if (!this.pieces.length) return;
-    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
-    const portrait = h > w * 1.05;
-    const n = this.size;
-    let boardC, trayC, boardSize, trayW, trayH;
-    if (portrait) {
-      boardSize = 5.7; boardC = new THREE.Vector2(0, 2.75);
-      trayW = 6.9; trayH = 4.0; trayC = new THREE.Vector2(0, -3.05);
-      fitCamera(this, 8.2, 11.9);
-    } else {
-      boardSize = 5.6; boardC = new THREE.Vector2(-2.35, 0);
-      trayW = 3.6; trayH = 5.6; trayC = new THREE.Vector2(3.35, 0);
-      fitCamera(this, 11.6, 7.2);
-    }
-    this.boardPanel.position.set(boardC.x, boardC.y, -0.15);
-    this.boardPanel.scale.set(boardSize / 5.6, boardSize / 5.6, 1);
-    this.trayPanel.position.set(trayC.x, trayC.y, -0.15);
-    this.trayPanel.scale.set(trayW / 3.6, trayH / 5.6, 1);
-    const inner = boardSize - 0.55;
-    const cell = inner / n;
-    this.guide.position.set(boardC.x, boardC.y, 0.1);
-    this.guide.scale.setScalar(inner / 5.2);
-    this.slots.forEach((s) => {
-      s.pos.set(boardC.x - inner / 2 + cell * (s.col + 0.5), boardC.y + inner / 2 - cell * (s.row + 0.5), 0.12);
-      s.mesh.position.copy(s.pos);
-      s.mesh.scale.setScalar(cell * 0.94); s.mesh.userData.baseScale = cell * 0.94;
-    });
-    const cols = portrait ? n : Math.ceil(Math.sqrt(n * n * (trayW / trayH))) || n;
-    const rows = Math.ceil((n * n) / cols);
-    const trayCell = Math.min((trayW - 0.5) / cols, (trayH - 0.5) / rows);
-    this.pieces.forEach((p) => {
-      const tc = p.trayIndex % cols, tr = Math.floor(p.trayIndex / cols);
-      p.home.set(
-        trayC.x - (cols * trayCell) / 2 + trayCell * (tc + 0.5),
-        trayC.y + (rows * trayCell) / 2 - trayCell * (tr + 0.5), 0.45);
-      p.mesh.scale.setScalar(trayCell * 0.88);
-      p.mesh.userData.baseScale = trayCell * 0.88;
-      p.mesh.userData.boardScale = cell * 0.96;
-      if (p.placed) {
-        const s = this.slots[p.id];
-        p.mesh.position.set(s.pos.x, s.pos.y, this.opts.snapZ);
-        p.mesh.scale.setScalar(cell * 0.96);
-        p.mesh.userData.baseScale = cell * 0.96;
-      } else if (p !== this.dragging && p !== this.selected) {
-        p.mesh.position.copy(p.home);
-      }
-    });
-    // Potongan terpasang memakai skala papan; yang di nampan skala nampan.
-    this.pieces.forEach((p) => { if (!p.placed) p.mesh.userData.baseScale = trayCell * 0.88; });
-  }
-  tryPlace(piece, slot) {
-    const ok = super.tryPlace(piece, slot);
-    if (ok) { piece.mesh.userData.baseScale = piece.mesh.userData.boardScale; piece.mesh.scale.setScalar(piece.mesh.userData.boardScale); }
-    return ok;
-  }
-  refreshHint(announce = false) {
-    if (!this.guide) return;
-    this.guide.material.opacity = this.hintOn ? 0.55 : 0;
-    const next = this.selected || this.pieces.find((p) => !p.placed);
-    this.hintTarget = this.hintOn && next ? this.slots[next.id].mesh : null;
-    if (announce) this.say(this.hintOn
-      ? `Petunjuk menyala: gambar samar di papan menunjukkan tempat tiap potongan${next ? `, dan ${next.name.toLowerCase()} tempatnya berdenyut` : ""}.`
-      : "Petunjuk dimatikan.");
-  }
-}
-
-/* ---------------- Cocokkan Bentuk ---------------- */
-function shapeGeometry(kind, size = 0.62) {
-  const s = new THREE.Shape();
-  if (kind === "circle") s.absarc(0, 0, size, 0, Math.PI * 2);
-  else if (kind === "triangle") { s.moveTo(0, size * 1.05); s.lineTo(size, -size * 0.8); s.lineTo(-size, -size * 0.8); s.closePath(); }
-  else if (kind === "square") { const a = size * 0.88; s.moveTo(-a, -a); s.lineTo(a, -a); s.lineTo(a, a); s.lineTo(-a, a); s.closePath(); }
-  else if (kind === "star") {
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? size * 1.1 : size * 0.5;
-      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-      const x = Math.cos(a) * r, y = Math.sin(a) * r;
-      i === 0 ? s.moveTo(x, y) : s.lineTo(x, y);
-    }
-    s.closePath();
-  } else if (kind === "heart") {
-    s.moveTo(0, -size * 0.95);
-    s.bezierCurveTo(size * 1.25, -size * 0.1, size * 0.75, size * 1.05, 0, size * 0.42);
-    s.bezierCurveTo(-size * 0.75, size * 1.05, -size * 1.25, -size * 0.1, 0, -size * 0.95);
-  } else { // hexagon
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-      const x = Math.cos(a) * size, y = Math.sin(a) * size;
-      i === 0 ? s.moveTo(x, y) : s.lineTo(x, y);
-    }
-    s.closePath();
-  }
-  return new THREE.ExtrudeGeometry(s, { depth: 0.34, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2, curveSegments: 40 });
-}
-const SHAPES = [
-  { kind: "circle", name: "Lingkaran", color: "#FF5A5F" },
-  { kind: "triangle", name: "Segitiga", color: "#FFC93C" },
-  { kind: "square", name: "Persegi", color: "#2EC4B6" },
-  { kind: "star", name: "Bintang", color: "#FF9F1C" },
-  { kind: "heart", name: "Hati", color: "#FF6FA5" },
-  { kind: "hexagon", name: "Segi enam", color: "#6C8CFF" },
-];
-
-class ShapesGame extends BoardGame {
-  constructor(onWin) {
-    super($("shape-canvas"), $("shape-status"), $("shape-progress"),
-      { unit: "bentuk", snapZ: 0.3, snapRadius: 1.15, tapRadius: 1.25, onWin });
-    this.count = 4;
-    this.group = new THREE.Group(); this.scene.add(this.group);
-  }
-  build() {
-    this.resetState();
-    $("shape-loading").hidden = false;
-    this.group.clear();
-    this.pieces = []; this.slots = [];
-    const defs = SHAPES.slice(0, this.count);
-    this.boardPanel = panel(10.6, 4.1); this.group.add(this.boardPanel);
-    this.trayPanel = panel(10.6, 2.3, "#E3F6FF"); this.group.add(this.trayPanel);
-    const order = shuffle(defs.map((_, i) => i));
-    defs.forEach((def, idx) => {
-      const geo = shapeGeometry(def.kind);
-      // Lubang bayangan: siluet gelap + tepi putih
-      const slotGroup = new THREE.Group();
-      const rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#FFFFFF" }));
-      rim.scale.set(1.16, 1.16, 0.25); rim.position.z = -0.05;
-      const hole = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#2A2A4A", transparent: true, opacity: 0.32 }));
-      hole.scale.set(1, 1, 0.25);
-      slotGroup.add(rim, hole);
-      this.group.add(slotGroup);
-      this.slots.push({ mesh: slotGroup, id: idx, name: `Lubang ${def.name.toLowerCase()}`, pos: new THREE.Vector3() });
-      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.4 }));
-      mesh.userData.baseScale = 1;
-      // Kilau kecil
-      const shine = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20),
-        new THREE.MeshBasicMaterial({ color: "#FFFFFF", transparent: true, opacity: 0.65 }));
-      shine.position.set(-0.22, 0.3, 0.46);
-      mesh.add(shine);
-      this.group.add(mesh);
-      this.pieces.push({ mesh, id: idx, name: `Bentuk ${def.name.toLowerCase()}`, home: new THREE.Vector3(), placed: false, trayIndex: order.indexOf(idx) });
-    });
-    $("shape-loading").hidden = true;
-    this.syncProgress();
-    this.say(`${this.count} bentuk siap. Seret tiap bentuk ke lubang bayangannya, atau sentuh bentuk lalu lubangnya.`);
-    this.layout();
-    this.refreshHint();
-  }
-  layout() {
-    if (!this.pieces.length) return;
-    const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
-    const portrait = h > w * 1.05;
-    const n = this.count;
-    if (portrait) {
-      fitCamera(this, 8.4, 11.6);
-      this.boardPanel.position.set(0, 2.5, -0.15); this.boardPanel.scale.set(0.68, 1.55, 1);
-      this.trayPanel.position.set(0, -3.3, -0.15); this.trayPanel.scale.set(0.68, 1.35, 1);
-      const cols = 2, rows = Math.ceil(n / cols);
-      this.slots.forEach((s, i) => {
-        const c = i % cols, r = Math.floor(i / cols);
-        s.pos.set((c - (cols - 1) / 2) * 3.1, 2.5 + ((rows - 1) / 2 - r) * 2.15, 0.12);
-        s.mesh.position.copy(s.pos); s.mesh.scale.setScalar(1.25);
-        s.mesh.userData.baseScale = 1.25;
-      });
-      const tCols = 3, tRows = Math.ceil(n / tCols);
-      this.pieces.forEach((p) => {
-        const c = p.trayIndex % tCols, r = Math.floor(p.trayIndex / tCols);
-        p.home.set((c - (tCols - 1) / 2) * 2.35, -3.3 + ((tRows - 1) / 2 - r) * 1.5, 0.45);
-        p.mesh.userData.baseScale = 0.95;
-        if (p.placed) { const s = this.slots[p.id]; p.mesh.position.set(s.pos.x, s.pos.y, this.opts.snapZ); p.mesh.scale.setScalar(1.25); p.mesh.userData.baseScale = 1.25; }
-        else if (p !== this.dragging && p !== this.selected) { p.mesh.position.copy(p.home); p.mesh.scale.setScalar(0.95); }
-      });
-    } else {
-      fitCamera(this, 12.2, 7.6);
-      this.boardPanel.position.set(0, 1.35, -0.15); this.boardPanel.scale.set(1, 1, 1);
-      this.trayPanel.position.set(0, -2.45, -0.15); this.trayPanel.scale.set(1, 1, 1);
-      const gap = Math.min(2.15, 9.6 / n);
-      this.slots.forEach((s, i) => {
-        s.pos.set((i - (n - 1) / 2) * gap, 1.35, 0.12);
-        s.mesh.position.copy(s.pos); s.mesh.scale.setScalar(1.3);
-        s.mesh.userData.baseScale = 1.3;
-      });
-      this.pieces.forEach((p) => {
-        p.home.set((p.trayIndex - (n - 1) / 2) * gap, -2.45, 0.45);
-        p.mesh.userData.baseScale = 1.15;
-        if (p.placed) { const s = this.slots[p.id]; p.mesh.position.set(s.pos.x, s.pos.y, this.opts.snapZ); p.mesh.scale.setScalar(1.3); p.mesh.userData.baseScale = 1.3; }
-        else if (p !== this.dragging && p !== this.selected) { p.mesh.position.copy(p.home); p.mesh.scale.setScalar(1.15); }
-      });
-    }
-  }
-  refreshHint(announce = false) {
-    const next = this.selected || this.pieces.find((p) => !p.placed);
-    this.hintTarget = this.hintOn && next ? this.slots[next.id].mesh : null;
-    if (!this.hintOn) this.slots.forEach((s) => s.mesh.scale.setScalar(s.mesh.userData.baseScale || 1));
-    if (announce) this.say(this.hintOn && next
-      ? `Petunjuk menyala: lubang untuk ${next.name.toLowerCase()} berdenyut.`
-      : "Petunjuk dimatikan.");
-  }
-}
-
-/* ---------------- Layar, dialog, parent gate ---------------- */
-const screens = { home: $("screen-home"), jigsaw: $("screen-jigsaw"), shapes: $("screen-shapes") };
-let currentGame = null; // "jigsaw" | "shapes"
-let lastWin = null;
-
-const jigsaw = new JigsawGame((stars) => showWin("jigsaw", stars));
-const shapes = new ShapesGame((stars) => showWin("shapes", stars));
-const games = { jigsaw, shapes };
-
+/* ================= NAVIGASI ================= */
+let cur = { game:null, level:1, mistakes:0, hints:0 };
 function showScreen(name) {
-  Object.entries(screens).forEach(([key, el]) => { el.hidden = key !== name; });
-  jigsaw.stop(); shapes.stop();
-  currentGame = name === "home" ? null : name;
-  if (currentGame) games[currentGame].start();
-  window.scrollTo({ top: 0 });
+  for (const s of ["home","levels","game"]) $("screen-"+s).hidden = s !== name;
 }
-async function enterJigsaw() { showScreen("jigsaw"); await jigsaw.build(); jigsaw.layout(); }
-function enterShapes() { showScreen("shapes"); shapes.build(); shapes.layout(); }
+function cardArt(game) {
+  if (game.art === "match") return `<svg viewBox="0 0 400 300" aria-hidden="true"><rect width="400" height="300" fill="#b8f0c8"/><rect x="52" y="70" width="52" height="190" rx="16" fill="#8a5a2b"/><circle cx="78" cy="66" r="58" fill="#2bb34a"/><rect x="252" y="70" width="52" height="190" rx="16" fill="#8a5a2b"/><circle cx="278" cy="66" r="58" fill="#2bb34a"/><path d="${SHAPES.heart}" transform="translate(238 118) scale(0.8)" fill="#3a2a1a"/><rect x="60" y="238" width="280" height="46" rx="23" fill="#ffe873" stroke="#fff" stroke-width="5"/><path d="${SHAPES.diamond}" transform="translate(96 242) scale(0.38)" fill="#e8722a"/><path d="${SHAPES.heart}" transform="translate(176 242) scale(0.38)" fill="#ff5a5f"/><path d="${SHAPES.circle}" transform="translate(256 242) scale(0.38)" fill="#2b8fd8"/></svg>`;
+  if (game.art === "path") return `<svg viewBox="0 0 400 300" aria-hidden="true"><rect width="400" height="300" fill="#a8e6ff"/><path d="M40 250 H150 V150 H260 V70 H360" stroke="#ffe873" stroke-width="52" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 250 H150 V150 H260 V70 H360" stroke="#fff" stroke-width="6" fill="none" stroke-dasharray="2 26" stroke-linecap="round"/><text x="18" y="272" font-size="54">🏠</text><text x="322" y="92" font-size="54">⭐</text><text x="118" y="178" font-size="48">🦕</text><circle cx="320" cy="220" r="34" fill="#2bb34a"/><rect x="310" y="238" width="20" height="42" fill="#8a5a2b"/></svg>`;
+  if (game.art === "sudoku") return `<svg viewBox="0 0 400 300" aria-hidden="true"><rect width="400" height="300" fill="#ffe9f4"/>${["pig","cow","lion","frog","cat","bear","panda","chick","pig"].map((f,i)=>`<g transform="translate(${58+(i%3)*104} ${18+Math.floor(i/3)*92})"><rect width="92" height="84" rx="18" fill="#fff"/>${FACES[f].replace('viewBox','data-vb') ? `<g transform="translate(8 4) scale(0.76)">${FACES[f]}</g>` : ""}</g>`).join("")}</svg>`;
+  return sceneSVG(game.art, "0 30 400 320");
+}
+function renderHome() {
+  $("total-stars").textContent = totalStars();
+  const order = [GAMES[0], [GAMES[1], GAMES[2]], GAMES[3], [GAMES[4], GAMES[5]]];
+  $("carousel").innerHTML = order.map(item => {
+    const card = (g, size) => `<button type="button" class="game-card ${size}" data-game="${g.id}" aria-label="${g.name}, selesai ${doneCount(g.id)} dari 10 level">
+      <span class="card-art">${cardArt(g)}<span class="card-progress">${doneCount(g.id)}/10</span></span>
+      <span class="card-name">${g.name}</span></button>`;
+    return Array.isArray(item) ? `<div class="card-col">${item.map(g=>card(g,"small")).join("")}</div>` : card(item, "big");
+  }).join("");
+  document.querySelectorAll("[data-game]").forEach(b => b.onclick = () => { sfx.tap(); openLevels(b.dataset.game); });
+}
+const LEVEL_THUMB = {
+  jigsaw: (lv) => sceneSVG(JIGSAW_LEVELS[lv-1].kind, "40 40 320 320"),
+  match: (lv) => `<svg viewBox="0 0 400 300">${matchSceneBg(MATCH_LEVELS[lv-1].theme)}</svg>`,
+  part: (lv) => animalSVG(PART_LEVELS[lv-1], null, true),
+  path: (lv) => `<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="${PATH_THEMES[lv-1].sky}"/><path d="M40 250 H${120+lv*8} V150 H${240+lv*6} V70 H360" stroke="#ffe873" stroke-width="46" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="16" y="274" font-size="52">🏠</text><text x="320" y="94" font-size="52">⭐</text></svg>`,
+  sudoku: (lv) => `<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#ffe9f4"/>${sudokuFaces(lv).map((f,i)=>`<g transform="translate(${66+(i%2)*150} ${22+Math.floor(i/2)*140})"><rect width="118" height="118" rx="24" fill="#fff"/><g transform="translate(12 10) scale(0.94)">${FACES[f]}</g></g>`).join("")}</svg>`,
+  clock: (lv) => sceneSVG(CLOCK_LEVELS[lv-1].kind, "40 40 320 320"),
+};
+function openLevels(gameId) {
+  cur.game = gameId;
+  const g = GAMES.find(x=>x.id===gameId), st = state.games[gameId];
+  $("levels-title").textContent = g.name;
+  $("levels-progress").textContent = `Selesai ${doneCount(gameId)} dari 10 level · ⭐ ${Object.values(st.stars).reduce((a,b)=>a+b,0)}`;
+  $("level-grid").innerHTML = Array.from({length:10},(_,i)=>{
+    const lv = i+1, locked = lv > st.unlocked, stars = st.stars[lv] || 0;
+    return `<button type="button" class="level-card ${locked?"locked":""}" data-level="${lv}" ${locked?"disabled":""}
+      aria-label="Level ${lv}${locked?", terkunci":stars?", selesai":""}">
+      <span class="thumb">${LEVEL_THUMB[gameId](lv)}</span>
+      <span class="level-num">${lv}</span>
+      ${stars?`<span class="level-check">✓</span><span class="level-stars">${"⭐".repeat(stars)}</span>`:""}
+      ${locked?`<span class="level-lock"><svg viewBox="0 0 64 72" aria-hidden="true"><path d="M16 32 V22 a16 16 0 0 1 32 0 V32" fill="none" stroke="#c9d4e2" stroke-width="9"/><rect x="8" y="30" width="48" height="38" rx="11" fill="#ffd23f" stroke="#e0a81f" stroke-width="4"/><circle cx="32" cy="46" r="6" fill="#8a5a00"/><rect x="29" y="48" width="6" height="11" rx="3" fill="#8a5a00"/></svg></span>`:""}
+    </button>`;
+  }).join("");
+  document.querySelectorAll("[data-level]").forEach(b => b.onclick = () => startLevel(gameId, +b.dataset.level));
+  showScreen("levels");
+}
+async function startLevel(gameId, level) {
+  cur = { game:gameId, level, mistakes:0, hints:0 };
+  const g = GAMES.find(x=>x.id===gameId);
+  await showLoading(`${g.name} · Level ${level}`, reduced ? 150 : 600);
+  $("game-title").textContent = `${g.name} · Level ${level}`;
+  $("game-instruction").textContent = g.instruction;
+  showScreen("game");
+  RENDER[gameId](level);
+  say(`${g.name} level ${level}. ${g.instruction}`);
+}
+function winLevel() {
+  const { game, level, mistakes, hints } = cur;
+  const stars = mistakes + hints <= 1 ? 3 : mistakes + hints <= 4 ? 2 : 1;
+  const st = state.games[game];
+  st.stars[level] = Math.max(st.stars[level] || 0, stars);
+  st.unlocked = Math.min(10, Math.max(st.unlocked, level + 1));
+  save(); sfx.win(); confetti();
+  $("win-stars").textContent = "⭐".repeat(stars) + "☆".repeat(3 - stars);
+  $("win-text").textContent = level === 10 ? "Kamu menyelesaikan semua level! 🏆" : `Level ${level} selesai! Level ${level+1} terbuka.`;
+  $("win-next").hidden = level === 10;
+  const d = $("win-dialog"); if (!d.open) d.showModal();
+  say(`Hebat! Level ${level} selesai, dapat ${stars} bintang.`);
+}
+function confetti() {
+  if (reduced) return;
+  const box = $("confetti"), colors = ["#ff5a5f","#ffd23f","#2bb3a3","#5b8def","#ff7aa8"];
+  box.innerHTML = Array.from({length:70},(_,i)=>
+    `<span class="confetti-bit" style="left:${Math.random()*100}%;background:${colors[i%5]};animation-delay:${Math.random()*.5}s"></span>`).join("");
+  setTimeout(()=> box.innerHTML = "", 3000);
+}
+const wrong = (el, msg) => { cur.mistakes++; sfx.bad(); if (el) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); } if (msg) say(msg); };
+const right = (msg) => { sfx.good(); if (msg) say(msg); };
 
-$("play-jigsaw").addEventListener("click", enterJigsaw);
-$("play-shapes").addEventListener("click", enterShapes);
-$("brand-home").addEventListener("click", () => showScreen("home"));
-document.querySelectorAll("[data-home]").forEach((b) => b.addEventListener("click", () => showScreen("home")));
+/* Drag/tap/keyboard bersama: piece [data-piece], target [data-target] */
+let dragAbort = null;
+function wireDrag(stage, onDrop) {
+  dragAbort?.abort(); dragAbort = new AbortController();
+  const sig = { signal: dragAbort.signal };
+  let selected = null, drag = null, suppressClick = 0;
+  const select = (el) => {
+    stage.querySelectorAll(".selected").forEach(e=>e.classList.remove("selected"));
+    selected = el; if (el) el.classList.add("selected");
+  };
+  stage.addEventListener("pointerdown", (e) => {
+    const p = e.target.closest("[data-piece]"); if (!p) return;
+    drag = { el:p, x:e.clientX, y:e.clientY, ghost:null };
+  }, sig);
+  stage.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    if (!drag.ghost && Math.hypot(e.clientX-drag.x, e.clientY-drag.y) > 10) {
+      drag.ghost = drag.el.cloneNode(true);
+      drag.ghost.classList.add("drag-ghost");
+      drag.ghost.style.width = drag.el.offsetWidth + "px";
+      document.body.appendChild(drag.ghost);
+    }
+    if (drag.ghost) { drag.ghost.style.left = e.clientX+"px"; drag.ghost.style.top = e.clientY+"px"; }
+  }, sig);
+  stage.addEventListener("pointerup", (e) => {
+    if (!drag) return;
+    const wasDrag = !!drag.ghost, el = drag.el;
+    drag.ghost?.remove(); drag = null;
+    if (wasDrag) {
+      suppressClick = Date.now();
+      const t = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("[data-target]");
+      if (t && stage.contains(t)) onDrop(el.dataset.piece, t.dataset.target, el, t);
+      else select(el);
+    }
+  }, sig);
+  stage.addEventListener("click", (e) => {
+    if (Date.now() - suppressClick < 250) return;
+    const p = e.target.closest("[data-piece]");
+    const t = e.target.closest("[data-target]");
+    if (p) { sfx.tap(); select(selected === p ? null : p); if (selected) say("Dipilih. Sekarang sentuh tempatnya."); return; }
+    if (t && selected) { const el = selected; select(null); onDrop(el.dataset.piece, t.dataset.target, el, t); }
+  }, sig);
+  return { clearSelection: () => select(null) };
+}
 
-function segGroup(selector, attr, onPick) {
-  document.querySelectorAll(selector).forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(selector).forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-      onPick(btn.dataset[attr]);
-    });
+/* ================= 1. JIGSAW ================= */
+const JIGSAW_LEVELS = [
+  {kind:"fox",grid:2},{kind:"rocket",grid:2},{kind:"fish",grid:3},{kind:"dino",grid:3},{kind:"cat",grid:3},
+  {kind:"car",grid:3},{kind:"boat",grid:4},{kind:"flower",grid:4},{kind:"bird",grid:4},{kind:"house",grid:4},
+];
+function renderJigsaw(level) {
+  const { kind, grid } = JIGSAW_LEVELS[level-1], n = grid*grid, r = rng(level*777+grid);
+  const order = shuffle([...Array(n).keys()], r);
+  const cell = 400/grid;
+  const pieceSVG = (i) => sceneSVG(kind, `${(i%grid)*cell} ${Math.floor(i/grid)*cell} ${cell} ${cell}`);
+  $("game-stage").innerHTML = `
+    <div class="side-tools">
+      <button type="button" class="tool-btn" id="jig-picture"><span class="ic">🖼️</span>Gambar</button>
+      <button type="button" class="tool-btn" id="jig-hint"><span class="ic">🔍</span>Petunjuk</button>
+    </div>
+    <div class="jigsaw-wrap">
+      <div class="jigsaw-board"><div class="jigsaw-inner" id="jig-board">
+        <div class="jigsaw-guide">${sceneSVG(kind)}</div>
+        ${[...Array(n).keys()].map(i=>`<button type="button" class="jigsaw-slot" data-target="${i}" aria-label="Tempat potongan ${i+1}"
+          style="left:${(i%grid)*100/grid}%;top:${Math.floor(i/grid)*100/grid}%;width:${100/grid}%;height:${100/grid}%"></button>`).join("")}
+        <div class="jigsaw-full" id="jig-full" hidden>${sceneSVG(kind)}</div>
+      </div></div>
+      <div class="jigsaw-tray" id="jig-tray" aria-label="Nampan potongan">
+        ${order.map(i=>`<button type="button" class="piece" data-piece="${i}" aria-label="Potongan puzzle">${pieceSVG(i)}</button>`).join("")}
+      </div>
+    </div>`;
+  let placed = 0;
+  const stage = $("game-stage");
+  wireDrag(stage, (piece, target, el, t) => {
+    if (piece === target) {
+      t.innerHTML = pieceSVG(+piece); t.classList.add("pop"); t.removeAttribute("data-target");
+      el.remove(); placed++; right(`Benar! ${placed} dari ${n} potongan terpasang.`);
+      if (placed === n) setTimeout(winLevel, 450);
+    } else wrong(el, "Belum tepat, coba tempat lain ya.");
   });
+  $("jig-picture").onclick = () => { const f = $("jig-full"); f.hidden = !f.hidden; sfx.tap(); say(f.hidden ? "Gambar disembunyikan." : "Ini gambar utuhnya."); };
+  $("jig-hint").onclick = () => {
+    cur.hints++;
+    const first = stage.querySelector("[data-piece]");
+    if (!first) return;
+    const slot = stage.querySelector(`[data-target="${first.dataset.piece}"]`);
+    first.classList.add("hint-glow"); slot?.classList.add("hint-glow");
+    say("Petunjuk: potongan yang bercahaya masuk ke tempat yang bercahaya.");
+    setTimeout(()=>{ first.classList.remove("hint-glow"); slot?.classList.remove("hint-glow"); }, 2200);
+  };
 }
-segGroup('#screen-jigsaw [data-size]', "size", async (v) => { jigsaw.size = Number(v); await jigsaw.build(); });
-segGroup('#screen-jigsaw [data-picture]', "picture", async (v) => { jigsaw.picture = v; await jigsaw.build(); });
-segGroup('#screen-shapes [data-count]', "count", (v) => { shapes.count = Number(v); shapes.build(); });
-$("jigsaw-hint").addEventListener("click", (e) => jigsaw.toggleHint(e.currentTarget));
-$("shape-hint").addEventListener("click", (e) => shapes.toggleHint(e.currentTarget));
-$("jigsaw-reset").addEventListener("click", async () => { await jigsaw.build(); jigsaw.say("Puzzle diulang. Semangat!"); });
-$("shape-reset").addEventListener("click", () => { shapes.build(); shapes.say("Bentuk diulang. Semangat!"); });
 
-function showWin(game, stars) {
-  lastWin = { game, stars };
-  const key = game === "jigsaw" ? `${jigsaw.picture}-${jigsaw.size}x${jigsaw.size}` : `${shapes.count}-bentuk`;
-  progress.stars += stars;
-  progress.best[game][key] = Math.max(progress.best[game][key] || 0, stars);
-  saveProgress();
-  $("win-title").textContent = stars === 3 ? "Hebat sekali!" : "Hebat!";
-  $("win-stars").textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
-  $("win-stars").setAttribute("aria-label", `${stars} dari 3 bintang`);
-  $("win-message").textContent = game === "jigsaw"
-    ? `Gambar ${PICTURES[jigsaw.picture].label.toLowerCase()} sudah lengkap. Kamu dapat ${stars} bintang!`
-    : `Semua bentuk sudah masuk ke lubangnya. Kamu dapat ${stars} bintang!`;
-  $("win-best").textContent = `Total bintangmu sekarang ${progress.stars}.`;
-  const dlg = $("win-dialog");
-  if (!dlg.open) dlg.showModal();
-}
-$("win-again").addEventListener("click", async () => {
-  $("win-dialog").close();
-  if (lastWin && lastWin.game === "jigsaw") await jigsaw.build(); else shapes.build();
-});
-$("win-home").addEventListener("click", () => { $("win-dialog").close(); showScreen("home"); });
-
-/* Parent gate */
-let gateAnswer = 0;
-function openGate() {
-  const a = 3 + Math.floor(Math.random() * 7), b = 2 + Math.floor(Math.random() * 8);
-  gateAnswer = a + b;
-  $("gate-question").textContent = `Berapa ${a} + ${b}?`;
-  $("gate-answer").value = "";
-  $("gate-error").hidden = true;
-  const dlg = $("gate-dialog");
-  if (!dlg.open) dlg.showModal();
-  setTimeout(() => $("gate-answer").focus(), 60);
-}
-$("parent-btn").addEventListener("click", openGate);
-$("gate-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (Number($("gate-answer").value.trim()) === gateAnswer) {
-    $("gate-dialog").close();
-    syncSoundToggle();
-    $("parent-note").textContent = "";
-    const dlg = $("parent-dialog");
-    if (!dlg.open) dlg.showModal();
-  } else {
-    $("gate-error").hidden = false;
-    $("gate-answer").select();
+/* ================= 2. COCOKKAN BENTUK ================= */
+const MATCH_LEVELS = [
+  {theme:"hutan",count:3},{theme:"pantai",count:3},{theme:"taman",count:4},{theme:"peternakan",count:4},{theme:"salju",count:4},
+  {theme:"laut",count:5},{theme:"hutan",count:5},{theme:"pantai",count:5},{theme:"taman",count:6},{theme:"peternakan",count:6},
+];
+function matchSceneBg(theme) {
+  const sky = { hutan:"#b8ecff", pantai:"#aee7ff", taman:"#fff3b0", peternakan:"#c8f7c5", salju:"#dff2ff", laut:"#7fd8f7" }[theme];
+  let s = `<rect width="400" height="300" fill="${sky}"/>` + cloud(80,44,.8) + cloud(300,36,.65);
+  if (theme === "hutan" || theme === "taman") {
+    s += `<rect y="218" width="400" height="82" fill="#7ed957"/>`;
+    for (const x of [36,150,268,352]) s += `<rect x="${x}" y="96" width="34" height="140" rx="12" fill="#8a5a2b"/><circle cx="${x+17}" cy="82" r="52" fill="#2bb34a"/><circle cx="${x-16}" cy="108" r="34" fill="#43c94f"/>`;
+    if (theme === "taman") s += [40,120,300,366].map((x,i)=>`<circle cx="${x}" cy="${262+(i%2)*18}" r="11" fill="${["#ff7aa8","#ffd23f","#ff5a5f","#a593e8"][i]}"/><rect x="${x-2}" y="${268+(i%2)*18}" width="5" height="22" fill="#2bb34a"/>`).join("");
+  } else if (theme === "pantai" || theme === "laut") {
+    s += `<rect y="150" width="400" height="76" fill="#2bb3e0"/><path d="M0 226 Q60 206 120 226 T240 226 T360 226 T480 226 V300 H0Z" fill="#ffe3a3"/>`;
+    s += `<path d="M322 226 Q330 160 306 122" stroke="#8a5a2b" stroke-width="13" fill="none"/><path d="M306 122 Q262 92 228 116 M306 122 Q322 82 362 88 M306 122 Q352 104 378 132" stroke="#2bb34a" stroke-width="13" fill="none" stroke-linecap="round"/>`;
+    if (theme === "laut") s += `<text x="36" y="196" font-size="44">🐠</text><text x="300" y="196" font-size="40">🐢</text>`;
+  } else if (theme === "peternakan") {
+    s += `<rect y="216" width="400" height="84" fill="#7ed957"/><rect x="268" y="118" width="104" height="104" fill="#e05252"/><path d="M256 122 L320 66 L384 122Z" fill="#b03a3a"/><rect x="298" y="164" width="44" height="58" fill="#fff"/><path d="M298 164 L342 222 M342 164 L298 222" stroke="#e05252" stroke-width="7"/>`;
+    s += [20,90,160].map(x=>`<rect x="${x}" y="206" width="10" height="42" fill="#c98d54"/>`).join("") + `<rect x="8" y="218" width="210" height="9" fill="#c98d54"/>`;
+  } else { /* salju */
+    s += `<rect y="222" width="400" height="78" fill="#ffffff"/>`;
+    for (const x of [46,330]) s += `<path d="M${x} 226 L${x+34} 128 L${x+68} 226Z" fill="#2b8f6e"/><path d="M${x+12} 168 L${x+34} 104 L${x+56} 168Z" fill="#35a87e"/>`;
+    s += `<circle cx="196" cy="238" r="30" fill="#fff" stroke="#d6ecff" stroke-width="4"/><circle cx="196" cy="196" r="21" fill="#fff" stroke="#d6ecff" stroke-width="4"/>${eye(189,192,3.4)}${eye(203,192,3.4)}<path d="M196 198 l18 4 -18 5Z" fill="#ff8a3d"/>`;
   }
-});
-function syncSoundToggle() {
-  const btn = $("sound-toggle");
-  btn.textContent = progress.sound ? "Nyala" : "Mati";
-  btn.setAttribute("aria-pressed", String(progress.sound));
+  return s;
 }
-$("sound-toggle").addEventListener("click", () => {
-  progress.sound = !progress.sound;
-  saveProgress(); syncSoundToggle();
-  $("parent-note").textContent = progress.sound ? "Suara dinyalakan." : "Suara dimatikan.";
-  if (progress.sound) sfx.good();
-});
-$("reset-progress").addEventListener("click", () => {
-  progress.stars = 0; progress.best = { jigsaw: {}, shapes: {} };
-  saveProgress();
-  $("parent-note").textContent = "Progres bintang sudah dihapus.";
-});
-document.querySelectorAll("[data-close-dialog]").forEach((btn) => {
-  btn.addEventListener("click", () => btn.closest("dialog").close());
-});
-
-/* PWA: install prompt + service worker */
-let installPrompt = null;
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
-  installPrompt = event;
-  $("install-btn").hidden = false;
-});
-$("install-btn").addEventListener("click", async () => {
-  if (!installPrompt) return;
-  installPrompt.prompt();
-  await installPrompt.userChoice;
-  installPrompt = null;
-  $("install-btn").hidden = true;
-});
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => { /* tetap bisa main online */ });
+function renderMatch(level) {
+  const { theme, count } = MATCH_LEVELS[level-1], r = rng(level*331+7);
+  const shapes = shuffle(Object.keys(SHAPES), r).slice(0, count);
+  const colors = ["#ff5a5f","#ffb340","#2bb3a3","#5b8def","#ff7aa8","#a593e8"];
+  const spots = count <= 3 ? [[20,46],[50,36],[80,46]] : count === 4 ? [[15,44],[38,34],[62,44],[86,34]]
+    : count === 5 ? [[14,46],[32,34],[50,46],[68,34],[87,46]] : [[12,42],[27,32],[42,42],[58,32],[73,42],[88,32]];
+  const trayOrder = shuffle(shapes.map((s,i)=>({s,c:colors[i]})), r);
+  $("game-stage").innerHTML = `<div class="scene">
+    <svg class="bg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${matchSceneBg(theme)}</svg>
+    ${shapes.map((s,i)=>`<button type="button" class="target" data-target="${s}" aria-label="Lubang bentuk ${SHAPE_NAMES[s]}"
+      style="left:${spots[i][0]}%;top:${spots[i][1]}%">${shapeSVG(s, "#3a2a1acc", 84)}</button>`).join("")}
+    <div class="tray-pill" aria-label="Nampan bentuk">
+      ${trayOrder.map(({s,c})=>`<button type="button" class="piece" data-piece="${s}" aria-label="Bentuk ${SHAPE_NAMES[s]}">${shapeSVG(s,c,72)}</button>`).join("")}
+    </div></div>`;
+  let placed = 0;
+  wireDrag($("game-stage"), (piece, target, el, t) => {
+    if (piece === target) {
+      const color = trayOrder.find(x=>x.s===piece).c;
+      t.innerHTML = shapeSVG(piece, color, 88); t.classList.add("pop"); t.removeAttribute("data-target");
+      el.remove(); placed++; right(`Benar, ${SHAPE_NAMES[piece]}! ${placed} dari ${count}.`);
+      if (placed === count) setTimeout(winLevel, 450);
+    } else wrong(el, `Itu lubang ${SHAPE_NAMES[target]}, bukan ${SHAPE_NAMES[piece]}.`);
   });
 }
 
-saveProgress();
-showScreen("home");
-window.__puzzlePals = { jigsaw, shapes }; // hook QA untuk test otomatis
+/* ================= 3. SUSUN BAGIAN ================= */
+const PART_LEVELS = [
+  {name:"Dino",body:"#5ad66f",dark:"#43b581",belly:"#eaffd0",head:"spikes",tail:"long"},
+  {name:"Rubah",body:"#f28c38",dark:"#d96f1e",belly:"#fff3e0",head:"ears",tail:"bushy"},
+  {name:"Ikan",body:"#ffb340",dark:"#ff8a3d",belly:"#fff3d6",head:"fin",tail:"fish"},
+  {name:"Burung",body:"#4db8ff",dark:"#2b8fd8",belly:"#eaf7ff",head:"beak",tail:"feather"},
+  {name:"Kucing",body:"#a593e8",dark:"#8a7bd8",belly:"#efeaff",head:"ears",tail:"curl"},
+  {name:"Kelinci",body:"#ffc9d9",dark:"#ff9fc0",belly:"#fff0f5",head:"longears",tail:"puff"},
+  {name:"Sapi",body:"#ffffff",dark:"#5a4a42",belly:"#ffe9f0",head:"horns",tail:"thin"},
+  {name:"Gajah",body:"#a8b8d8",dark:"#8494b8",belly:"#dfe8f7",head:"trunk",tail:"thin"},
+  {name:"Kura-kura",body:"#43b581",dark:"#2b8f6e",belly:"#eaffd0",head:"shell",tail:"short"},
+  {name:"Kupu-kupu",body:"#a593e8",dark:"#8a7bd8",belly:"#efeaff",head:"antenna",tail:"wings"},
+];
+function animalParts(a) {
+  const headExtra = {
+    spikes:`<path d="M238 96 L256 62 L274 96Z" fill="#ffb340"/><path d="M272 104 L292 74 L306 108Z" fill="#ffb340"/>`,
+    ears:`<path d="M240 104 L232 58 L274 84Z" fill="${a.body}"/><path d="M306 104 L314 58 L272 84Z" fill="${a.body}"/><path d="M246 94 L242 70 L264 84Z" fill="#ffb3d9"/><path d="M300 94 L304 70 L282 84Z" fill="#ffb3d9"/>`,
+    fin:`<path d="M252 92 Q276 56 304 88 Q278 104 252 92Z" fill="${a.dark}"/>`,
+    beak:`<path d="M314 128 L356 144 L312 162Z" fill="#ffb340"/><path d="M258 84 Q268 52 292 64 Q274 74 278 92Z" fill="#ff5a5f"/>`,
+    longears:`<ellipse cx="252" cy="52" rx="15" ry="46" fill="${a.body}"/><ellipse cx="294" cy="52" rx="15" ry="46" fill="${a.body}"/><ellipse cx="252" cy="56" rx="7" ry="32" fill="#ff7aa8"/><ellipse cx="294" cy="56" rx="7" ry="32" fill="#ff7aa8"/>`,
+    horns:`<path d="M238 98 Q212 72 196 88 Q212 116 240 118Z" fill="#ffe9c9"/><path d="M308 98 Q334 72 350 88 Q334 116 306 118Z" fill="#ffe9c9"/><ellipse cx="226" cy="128" rx="24" ry="14" fill="#ffb3d9"/><ellipse cx="320" cy="128" rx="24" ry="14" fill="#ffb3d9"/>`,
+    trunk:`<ellipse cx="238" cy="130" rx="30" ry="42" fill="${a.dark}"/><path d="M316 140 Q348 176 332 226 Q322 248 300 240 Q318 196 300 156Z" fill="${a.body}"/>`,
+    shell:`<path d="M96 196 Q200 96 304 196 Q200 226 96 196Z" fill="${a.dark}"/><path d="M150 150 Q200 126 250 150 M132 182 Q200 156 268 182" stroke="#1d6e52" stroke-width="7" fill="none"/>`,
+    antenna:`<path d="M262 92 Q240 52 214 46 M284 92 Q306 52 332 46" stroke="${a.dark}" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="212" cy="46" r="10" fill="#ffd23f"/><circle cx="334" cy="46" r="10" fill="#ffd23f"/>`,
+  }[a.head] || "";
+  const tail = {
+    long:`<path d="M104 210 Q34 196 44 138 Q100 158 130 188Z" fill="${a.dark}"/>`,
+    bushy:`<path d="M108 224 Q28 214 44 140 Q112 150 132 196Z" fill="${a.body}"/><path d="M44 140 Q76 152 88 182 Q56 178 44 140Z" fill="#fff"/>`,
+    fish:`<path d="M116 178 L44 122 Q66 178 44 236Z" fill="${a.dark}"/>`,
+    feather:`<path d="M112 216 L44 262 L126 262Z" fill="${a.dark}"/>`,
+    curl:`<path d="M110 224 Q44 214 58 146" stroke="${a.dark}" stroke-width="24" fill="none" stroke-linecap="round"/>`,
+    puff:`<circle cx="102" cy="216" r="30" fill="#fff"/>`,
+    thin:`<path d="M106 196 Q76 238 92 272" stroke="${a.dark}" stroke-width="11" fill="none" stroke-linecap="round"/><circle cx="94" cy="278" r="13" fill="${a.dark}"/>`,
+    short:`<path d="M104 214 L66 232 L106 244Z" fill="${a.dark}"/>`,
+    wings:`<ellipse cx="118" cy="140" rx="74" ry="48" fill="#ff7aa8" transform="rotate(-28 118 140)"/><ellipse cx="118" cy="226" rx="62" ry="42" fill="#5b8def" transform="rotate(24 118 226)"/><circle cx="104" cy="134" r="15" fill="#ffd23f"/><circle cx="110" cy="222" r="12" fill="#ffd23f"/>`,
+  }[a.tail] || "";
+  return [
+    { id:"ekor", label:"ekor", vb:"25 125 120 115", svg:tail, zone:[16,58] },
+    { id:"kaki", label:"kaki", vb:"130 225 145 65", zone:[50,86],
+      svg:`<rect x="140" y="232" width="34" height="52" rx="15" fill="${a.dark}"/><rect x="228" y="232" width="34" height="52" rx="15" fill="${a.dark}"/>` },
+    { id:"badan", label:"badan", vb:"90 120 220 170", zone:[50,62],
+      svg:`<ellipse cx="200" cy="200" rx="104" ry="76" fill="${a.body}"/><ellipse cx="212" cy="218" rx="56" ry="50" fill="${a.belly}"/>${a.name==="Sapi"?`<ellipse cx="156" cy="176" rx="30" ry="22" fill="${a.dark}"/><ellipse cx="252" cy="224" rx="26" ry="20" fill="${a.dark}"/>`:""}` },
+    { id:"sayap", label: a.head==="shell" ? "tempurung" : "sayap/tangan", vb:"150 130 95 130", zone:[42,58],
+      svg: a.head==="shell" ? headExtra : a.tail==="wings"
+        ? `<ellipse cx="282" cy="140" rx="74" ry="48" fill="#ff7aa8" transform="rotate(28 282 140)"/><ellipse cx="282" cy="226" rx="62" ry="42" fill="#5b8def" transform="rotate(-24 282 226)"/><circle cx="296" cy="134" r="15" fill="#ffd23f"/>`
+        : `<ellipse cx="196" cy="196" rx="30" ry="52" fill="${a.dark}" transform="rotate(18 196 196)"/>` },
+    { id:"kepala", label:"kepala", vb:"200 40 165 165", zone:[70,42],
+      svg:`${a.head==="shell"?"":headExtra}<circle cx="274" cy="136" r="56" fill="${a.body}"/><ellipse cx="296" cy="156" rx="34" ry="26" fill="${a.belly}"/>${eye(260,126,8)}<circle cx="310" cy="148" r="6" fill="#333"/>${smile(292,164,24)}<circle cx="238" cy="156" r="11" fill="#ffb3ba"/>` },
+  ];
+}
+function animalSVG(a, placed, thumb=false) {
+  const parts = animalParts(a);
+  const inner = parts.map(p => `<g data-part-svg="${p.id}" opacity="${!placed || placed.has(p.id) ? 1 : 0}">${p.svg}</g>`).join("");
+  const sil = thumb ? "" : `<g class="part-silhouette">${parts.map(p=>p.svg).join("")}</g>`;
+  return `<svg class="animal" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    ${thumb?`<rect width="400" height="300" fill="#d8f7ff"/><ellipse cx="200" cy="300" rx="240" ry="60" fill="#7ed957"/>`:""}${sil}${inner}</svg>`;
+}
+function renderPart(level) {
+  const a = PART_LEVELS[level-1], parts = animalParts(a), r = rng(level*991+3);
+  const placed = new Set();
+  $("game-stage").innerHTML = `<div class="scene">
+    <svg class="bg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="400" height="300" fill="#c8f7ff"/>${cloud(76,42,.8)}${cloud(316,34,.65)}
+      <ellipse cx="60" cy="318" rx="220" ry="76" fill="#7ed957"/><ellipse cx="356" cy="326" rx="220" ry="84" fill="#4fc94f"/></svg>
+    <div class="part-wrap"><div class="part-stage" id="part-stage"></div>
+    <div class="part-tray" aria-label="Nampan bagian tubuh">
+      ${shuffle(parts, r).map(p=>`<button type="button" class="piece" data-piece="${p.id}" aria-label="Bagian ${p.label}">
+        <svg viewBox="${p.vb}" aria-hidden="true">${p.svg}</svg></button>`).join("")}
+    </div></div></div>`;
+  const draw = () => {
+    $("part-stage").innerHTML = animalSVG(a, placed) + parts.filter(p=>!placed.has(p.id)).map(p=>
+      `<button type="button" class="target" data-target="${p.id}" aria-label="Tempat ${p.label}"
+        style="left:${p.zone[0]}%;top:${p.zone[1]}%;width:22%;height:34%"></button>`).join("");
+  };
+  draw();
+  wireDrag($("game-stage"), (piece, target, el) => {
+    if (piece === target) {
+      placed.add(piece); el.remove(); draw();
+      right(`Benar! ${placed.size} dari ${parts.length} bagian terpasang.`);
+      if (placed.size === parts.length) setTimeout(winLevel, 500);
+    } else wrong(el, "Bagian itu bukan di situ. Coba bayangan yang lain.");
+  });
+}
+
+/* ================= 4. CARI JALAN ================= */
+const PATH_THEMES = [
+  {sky:"#a8e6ff",char:"🦕",wall:"🌳"},{sky:"#ffe9c9",char:"🐰",wall:"🌻"},{sky:"#c8f7c5",char:"🦊",wall:"🌲"},
+  {sky:"#dff2ff",char:"🐧",wall:"⛄"},{sky:"#ffe3f1",char:"🐱",wall:"🌷"},{sky:"#fff3b0",char:"🐥",wall:"🌾"},
+  {sky:"#d8f7ff",char:"🐢",wall:"🪨"},{sky:"#e6ddff",char:"🦉",wall:"🌙"},{sky:"#ffe0d6",char:"🐷",wall:"🍄"},
+  {sky:"#c8fff2",char:"🦄",wall:"🌈"},
+];
+function makePath(level) {
+  const size = level <= 3 ? 4 : level <= 7 ? 5 : 6;
+  const r = rng(level*613+11);
+  // jalur acak dari kiri-bawah ke kanan-atas, selalu bergerak kanan/atas (+ sesekali turun aman)
+  let x = 0, y = size-1; const path = [[x,y]];
+  const seen = new Set([x+","+y]);
+  while (x < size-1 || y > 0) {
+    const opts = [];
+    if (x < size-1) opts.push([x+1,y]);
+    if (y > 0) opts.push([x,y-1]);
+    const [nx,ny] = opts[Math.floor(r()*opts.length)];
+    x = nx; y = ny;
+    if (!seen.has(x+","+y)) { path.push([x,y]); seen.add(x+","+y); }
+  }
+  const walls = new Set();
+  const wallCount = Math.min(size*size - path.length - 2, 2 + level);
+  let guard = 0;
+  while (walls.size < wallCount && guard++ < 300) {
+    const wx = Math.floor(r()*size), wy = Math.floor(r()*size);
+    if (!seen.has(wx+","+wy)) walls.add(wx+","+wy);
+  }
+  return { size, path, walls };
+}
+function renderPath(level) {
+  const theme = PATH_THEMES[level-1], { size, path, walls } = makePath(level);
+  let step = 0;
+  const cellPx = `clamp(52px, ${Math.floor(62/size)}vmin, 92px)`;
+  $("game-stage").innerHTML = `<div class="scene">
+    <svg class="bg" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="400" height="300" fill="${theme.sky}"/>${cloud(80,40,.8)}${cloud(320,32,.6)}
+      <ellipse cx="200" cy="330" rx="300" ry="70" fill="#7ed957"/></svg>
+    <div class="path-wrap"><div class="path-grid" id="path-grid" role="grid" aria-label="Peta jalan"
+      style="grid-template-columns:repeat(${size},${cellPx})"></div></div></div>`;
+  const grid = $("path-grid");
+  const draw = () => {
+    grid.innerHTML = Array.from({length:size*size},(_,i)=>{
+      const x = i%size, y = Math.floor(i/size), key = x+","+y;
+      const idx = path.findIndex(([px,py])=>px===x&&py===y);
+      const isGoal = idx === path.length-1, isStart = idx === 0;
+      const cls = walls.has(key) ? "wall" : idx >= 0 && idx <= step ? "trail" : idx === step+1 ? "next" : "";
+      const content = walls.has(key) ? theme.wall : isGoal ? "⭐" : isStart && step>0 ? "🏠" : idx>0 && idx<step ? "•" : "";
+      return `<button type="button" class="path-cell ${cls}" data-x="${x}" data-y="${y}" style="width:${cellPx};height:${cellPx}"
+        aria-label="Petak ${x+1},${y+1}${walls.has(key)?", ada rintangan":isGoal?", tujuan bintang":""}">${content}
+        ${idx===step?`<span class="path-char">${theme.char}</span>`:""}</button>`;
+    }).join("");
+    grid.querySelectorAll(".path-cell").forEach(c => c.onclick = () => tapCell(+c.dataset.x, +c.dataset.y, c));
+  };
+  const tapCell = (x, y, el) => {
+    const [nx,ny] = path[step+1] || [];
+    if (x === nx && y === ny) {
+      step++; sfx.tap(); draw();
+      if (step === path.length-1) { right("Sampai di bintang!"); setTimeout(winLevel, 500); }
+      else say(`Langkah ${step} dari ${path.length-1}. Terus ikuti petak bercahaya.`);
+    } else if (walls.has(x+","+y)) wrong(el, "Ada rintangan di situ. Ikuti petak bercahaya ya.");
+    else wrong(el, "Bukan ke situ. Sentuh petak bercahaya di sebelahmu.");
+  };
+  draw();
+}
+
+/* ================= 5. SUDOKU HEWAN ================= */
+const sudokuFaces = (level) => {
+  const sets = [["pig","cow","lion","frog"],["cat","bear","panda","chick"],["lion","frog","pig","cow"],
+    ["panda","chick","cat","bear"],["cow","lion","frog","pig"],["bear","panda","chick","cat"],
+    ["frog","pig","cow","lion"],["chick","cat","bear","panda"],["pig","lion","cow","frog"],["cat","panda","bear","chick"]];
+  return sets[level-1];
+};
+function renderSudoku(level) {
+  const faces = sudokuFaces(level), r = rng(level*427+5);
+  const base = [[0,1,2,3],[2,3,0,1],[1,0,3,2],[3,2,1,0]];
+  const sym = shuffle([0,1,2,3], r);
+  const solution = base.map(row => row.map(v => sym[v]));
+  const emptyCount = Math.min(13, 3 + level);
+  const cells = shuffle([...Array(16).keys()], r);
+  const empty = new Set(cells.slice(0, emptyCount));
+  const filled = new Set();
+  let selectedFace = null;
+  $("game-stage").innerHTML = `<div class="sudoku-wrap">
+    <div class="sudoku-grid" id="sudoku-grid" role="grid" aria-label="Papan sudoku hewan"></div>
+    <div class="sudoku-tray" aria-label="Pilihan wajah hewan">
+      ${faces.map((f,i)=>`<button type="button" class="piece" data-face="${i}" aria-label="Wajah ${FACE_NAMES[f]}">${faceSVG(f)}</button>`).join("")}
+    </div></div>`;
+  const grid = $("sudoku-grid");
+  const draw = () => {
+    grid.innerHTML = solution.flatMap((row,y)=>row.map((v,x)=>{
+      const i = y*4+x, isEmpty = empty.has(i) && !filled.has(i);
+      return `<button type="button" class="sudoku-cell ${empty.has(i)?"":"given"}" data-cell="${i}"
+        aria-label="Kotak baris ${y+1} kolom ${x+1}${isEmpty?", kosong":", "+FACE_NAMES[faces[v]]}">
+        ${isEmpty ? "" : faceSVG(faces[v])}</button>`;
+    })).join("");
+    grid.querySelectorAll("[data-cell]").forEach(c => c.onclick = () => tapCell(+c.dataset.cell, c));
+  };
+  const tapCell = (i, el) => {
+    if (!empty.has(i) || filled.has(i)) { say("Kotak itu sudah terisi."); return; }
+    if (selectedFace === null) { say("Pilih wajah hewan di bawah dulu ya."); return; }
+    const y = Math.floor(i/4), x = i%4;
+    if (solution[y][x] === selectedFace) {
+      filled.add(i); right(`Benar, ${FACE_NAMES[faces[selectedFace]]}! ${filled.size} dari ${emptyCount} kotak terisi.`);
+      draw();
+      grid.querySelector(`[data-cell="${i}"]`)?.classList.add("pop");
+      if (filled.size === emptyCount) setTimeout(winLevel, 500);
+    } else wrong(el, `${FACE_NAMES[faces[selectedFace]]} tidak cocok di kotak itu. Coba wajah lain.`);
+  };
+  document.querySelectorAll("[data-face]").forEach(b => b.onclick = () => {
+    selectedFace = +b.dataset.face; sfx.tap();
+    document.querySelectorAll("[data-face]").forEach(e=>e.classList.toggle("selected", e===b));
+    say(`Wajah ${FACE_NAMES[faces[selectedFace]]} dipilih. Sentuh kotak kosongnya.`);
+  });
+  draw();
+}
+
+/* ================= 6. PUTAR GAMBAR ================= */
+const CLOCK_LEVELS = [
+  {kind:"cow",grid:2},{kind:"owl",grid:2},{kind:"dino",grid:2},{kind:"fox",grid:3},{kind:"cat",grid:3},
+  {kind:"bird",grid:3},{kind:"flower",grid:3},{kind:"rocket",grid:3},{kind:"house",grid:4},{kind:"boat",grid:4},
+];
+function renderClock(level) {
+  const { kind, grid } = CLOCK_LEVELS[level-1], n = grid*grid, r = rng(level*859+9);
+  const cell = 400/grid;
+  const rots = Array.from({length:n},()=> [90,180,270][Math.floor(r()*3)]);
+  $("game-stage").innerHTML = `<div class="clock-wrap">
+    <div class="clock-board" id="clock-board" style="grid-template-columns:repeat(${grid},1fr)" aria-label="Papan putar gambar">
+      ${rots.map((rot,i)=>`<button type="button" class="clock-piece" data-clock="${i}" aria-label="Potongan ${i+1}, sentuh untuk memutar">
+        <span style="display:block;width:100%;height:100%;transform:rotate(${rot}deg);transition:transform .35s">
+        ${sceneSVG(kind, `${(i%grid)*cell} ${Math.floor(i/grid)*cell} ${cell} ${cell}`)}</span></button>`).join("")}
+    </div>
+    <button type="button" class="tool-btn" id="clock-hint" style="width:auto;min-height:56px;padding:6px 22px;flex-direction:row">
+      <span class="ic">🔍</span> Petunjuk</button></div>`;
+  const stage = $("game-stage");
+  stage.querySelectorAll("[data-clock]").forEach(b => b.onclick = () => {
+    const i = +b.dataset.clock;
+    rots[i] = (rots[i] + 90) % 360; sfx.tap();
+    b.firstElementChild.style.transform = `rotate(${rots[i]}deg)`;
+    const correct = rots.filter(v=>v===0).length;
+    say(`${correct} dari ${n} potongan sudah benar.`);
+    if (correct === n) { right("Gambarnya utuh!"); setTimeout(winLevel, 550); }
+  });
+  $("clock-hint").onclick = () => {
+    cur.hints++;
+    const i = rots.findIndex(v=>v!==0);
+    if (i < 0) return;
+    const b = stage.querySelector(`[data-clock="${i}"]`);
+    b.classList.add("hint-glow"); say("Petunjuk: potongan yang bercahaya masih terputar.");
+    setTimeout(()=>b.classList.remove("hint-glow"), 2200);
+  };
+}
+
+const RENDER = { jigsaw:renderJigsaw, match:renderMatch, part:renderPart, path:renderPath, sudoku:renderSudoku, clock:renderClock };
+
+/* ================= DIALOG & INIT ================= */
+let gateAnswer = 0;
+function openParents() {
+  const a = 3 + Math.floor(Math.random()*7), b = 2 + Math.floor(Math.random()*7);
+  gateAnswer = a + b;
+  $("gate-question").textContent = `Berapa hasil ${a} + ${b}?`;
+  $("gate-answer").value = ""; $("gate-msg").textContent = "";
+  $("parent-gate").hidden = false; $("parent-panel").hidden = true;
+  $("parent-dialog").showModal();
+}
+function init() {
+  document.querySelector("[data-back-home]").onclick = () => { renderHome(); showScreen("home"); };
+  $("btn-game-back").onclick = () => openLevels(cur.game);
+  $("btn-game-reset").onclick = () => startLevel(cur.game, cur.level);
+  $("btn-parents").onclick = openParents;
+  $("parent-close").onclick = () => $("parent-dialog").close();
+  $("gate-check").onclick = () => {
+    if (+$("gate-answer").value === gateAnswer) {
+      $("parent-gate").hidden = true; $("parent-panel").hidden = false;
+      $("btn-sound").textContent = state.sound ? "🔊 Suara: Nyala" : "🔇 Suara: Mati";
+    } else $("gate-msg").textContent = "Belum tepat, coba lagi ya.";
+  };
+  $("btn-sound").onclick = () => {
+    state.sound = !state.sound; save();
+    $("btn-sound").textContent = state.sound ? "🔊 Suara: Nyala" : "🔇 Suara: Mati";
+    if (state.sound) sfx.good();
+  };
+  $("btn-reset-progress").onclick = () => {
+    for (const g of GAMES) state.games[g.id] = { unlocked:1, stars:{} };
+    save(); renderHome(); $("parent-msg").textContent = "Progres sudah dihapus. Mulai dari awal lagi!";
+  };
+  $("btn-collection").onclick = () => {
+    $("collection-list").innerHTML = GAMES.map(g =>
+      `<div>${doneCount(g.id)===10?"🏆":doneCount(g.id)>0?"⭐":"🔒"} ${g.name} — ${doneCount(g.id)}/10 level</div>`).join("") +
+      `<div style="margin-top:8px">Total bintang: ⭐ ${totalStars()} / 180</div>`;
+    $("collection-dialog").showModal();
+  };
+  $("collection-close").onclick = () => $("collection-dialog").close();
+  $("win-home").onclick = () => { $("win-dialog").close(); renderHome(); showScreen("home"); };
+  $("win-replay").onclick = () => { $("win-dialog").close(); startLevel(cur.game, cur.level); };
+  $("win-next").onclick = () => { $("win-dialog").close(); startLevel(cur.game, Math.min(10, cur.level+1)); };
+  let installPrompt = null;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; $("btn-install").hidden = false; });
+  $("btn-install").onclick = async () => { if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $("btn-install").hidden = true; } };
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  window.__puzzlePals = { state, GAMES, startLevel, openLevels, makePath, get cur(){ return cur; } };
+}
+(async () => {
+  init(); renderHome();
+  const t0 = Date.now();
+  startDino();
+  await new Promise(r => setTimeout(r, reduced ? 200 : 950));
+  $("app").hidden = false; showScreen("home");
+  await showLoading("Menyiapkan permainan…", Math.max(60, 1050 - (Date.now()-t0)));
+})();
