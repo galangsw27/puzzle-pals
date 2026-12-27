@@ -177,55 +177,83 @@ const sfx = {
 
 /* ================= LOADING DINO 3D ================= */
 let dinoAnim = null;
-async function startDino() {
-  $("dino-fallback").innerHTML = sceneSVG("dino");
+async function startDino(canvas = $("dino-canvas"), W = 280, H = 210) {
+  if (!canvas) return;
+  if (canvas.id === "dino-canvas") $("dino-fallback").innerHTML = sceneSVG("dino");
   try {
     const THREE = await import("./vendor/three.module.min.js");
-    const canvas = $("dino-canvas");
     const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true });
-    renderer.setSize(280, 210);
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    renderer.setSize(W, H, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
     const scene = new THREE.Scene();
-    const cam = new THREE.PerspectiveCamera(38, 280/210, .1, 50); cam.position.set(0, 1.15, 6.4); cam.lookAt(0,.7,0);
-    scene.add(new THREE.AmbientLight(0xffffff, 1.15));
-    const dir = new THREE.DirectionalLight(0xffffff, 1.6); dir.position.set(3,5,4); scene.add(dir);
-    const mat = (c) => new THREE.MeshStandardMaterial({ color:c, roughness:.55 });
+    const cam = new THREE.PerspectiveCamera(34, W/H, .1, 50);
+    cam.position.set(.05, 1.25, 6.7); cam.lookAt(.15, .85, 0);
+    scene.add(new THREE.HemisphereLight(0xeaffff, 0x6b4fc0, 1.8));
+    const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(3, 5, 5); scene.add(key);
+    const rim = new THREE.DirectionalLight(0xffd23f, 1.2); rim.position.set(-4, 2, -3); scene.add(rim);
+    const mat = (c, roughness=.58) => new THREE.MeshStandardMaterial({ color:c, roughness, metalness:.02 });
+    const make = (geo, material, pos, scale) => {
+      const m = new THREE.Mesh(geo, material); m.position.set(...pos); if (scale) m.scale.set(...scale); return m;
+    };
     const dino = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.SphereGeometry(1.05, 28, 22), mat(0x5ad66f));
-    body.scale.set(1.15,.95,.9); body.position.y = .95; dino.add(body);
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(.78, 24, 18), mat(0xeaffd0));
-    belly.scale.set(.85,.9,.55); belly.position.set(.28,.82,.52); dino.add(belly);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(.68, 28, 22), mat(0x5ad66f));
-    head.position.set(1.05, 1.95, 0); dino.add(head);
-    const snout = new THREE.Mesh(new THREE.SphereGeometry(.42, 22, 16), mat(0x7ee08a));
-    snout.scale.set(1.1,.72,.85); snout.position.set(1.58, 1.78, 0); dino.add(snout);
-    for (const z of [-.3,.3]) {
-      const eyeM = new THREE.Mesh(new THREE.SphereGeometry(.135, 14, 12), mat(0x222222));
-      eyeM.position.set(1.56, 2.16, z*1.12); dino.add(eyeM);
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(.13, 12, 10), mat(0xffb3ba));
-      cheek.scale.z = .4; cheek.position.set(1.3, 1.86, z*1.55); dino.add(cheek);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(.24,.3,.75,14), mat(0x43b581));
-      leg.position.set(z>0?.45:-.5, .32, z); dino.add(leg);
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(.11,.14,.55,12), mat(0x43b581));
-      arm.position.set(.95, 1.05, z*1.5); arm.rotation.z = -.7; dino.add(arm);
+    const green = mat(0x45c96a), darkGreen = mat(0x269d61), bellyMat = mat(0xfff1c7),
+      mint = mat(0x8be58a), orange = mat(0xffa83d), pink = mat(0xff9fb7), black = mat(0x24243a),
+      white = mat(0xffffff), tooth = mat(0xfff8dc);
+    const body = make(new THREE.SphereGeometry(1.05, 32, 24), green, [0,.94,0], [1.18,.98,.92]); dino.add(body);
+    const belly = make(new THREE.SphereGeometry(.78, 28, 20), bellyMat, [.28,.82,.58], [.88,.92,.52]); dino.add(belly);
+    const neck = make(new THREE.SphereGeometry(.58, 26, 20), green, [.7,1.55,0], [1,.95,.9]); dino.add(neck);
+    const head = make(new THREE.SphereGeometry(.72, 32, 24), green, [1.12,2.04,0], [1.03,1,.92]); dino.add(head);
+    const snout = make(new THREE.SphereGeometry(.43, 26, 18), mint, [1.68,1.86,0], [1.22,.7,.9]); dino.add(snout);
+    const jaw = make(new THREE.SphereGeometry(.28, 22, 16), bellyMat, [1.78,1.70,0], [1.05,.48,.78]); dino.add(jaw);
+    // Eyes have white sclera, glossy pupils, and catchlights.
+    for (const z of [-.33,.33]) {
+      dino.add(make(new THREE.SphereGeometry(.16,18,14), white, [1.56,2.28,z*1.25]));
+      dino.add(make(new THREE.SphereGeometry(.085,16,12), black, [1.67,2.29,z*1.34]));
+      dino.add(make(new THREE.SphereGeometry(.026,10,8), white, [1.73,2.35,z*1.38]));
+      dino.add(make(new THREE.SphereGeometry(.13,16,12), pink, [1.43,1.92,z*1.42], [.7,.45,.3]));
     }
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(.42, 1.7, 16), mat(0x43b581));
-    tail.rotation.z = 1.95; tail.position.set(-1.45, .95, 0); dino.add(tail);
+    // Friendly smile, nostrils, and tiny teeth.
+    dino.add(make(new THREE.TorusGeometry(.18,.025,8,16,Math.PI), black, [1.96,1.75,.01], [1,.8,.7]));
+    for (const z of [-.18,.18]) dino.add(make(new THREE.SphereGeometry(.035,10,8), black, [1.99,1.99,z]));
+    for (const z of [-.16,.16]) { const t=make(new THREE.ConeGeometry(.045,.12,8), tooth, [1.92,1.61,z]); t.rotation.z=Math.PI; dino.add(t); }
+    // Orange back plates give silhouette and depth.
+    for (let i=0;i<6;i++) {
+      const plate = make(new THREE.ConeGeometry(.16-i*.012,.42-i*.025,10), orange, [.68-i*.28,2.25-i*.13,0]);
+      plate.rotation.z = Math.PI/2; dino.add(plate);
+    }
+    // Tail uses overlapping tapered segments instead of one blunt cone.
+    const tail = new THREE.Group();
     for (let i=0;i<4;i++) {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(.2,.48,10), mat(0xffb340));
-      spike.position.set(.62-i*.48, 2.08-i*.15, 0); dino.add(spike);
+      const seg = make(new THREE.SphereGeometry(.42-i*.085,20,14), darkGreen, [-1.05-i*.38,.82-i*.08,0], [1.7,.72,.7]);
+      seg.rotation.z = -.18-i*.08; tail.add(seg);
+    }
+    dino.add(tail);
+    const legs=[];
+    for (const z of [-.42,.42]) {
+      const leg = make(new THREE.CylinderGeometry(.25,.32,.78,18), darkGreen, [z>.0?.48:-.45,.30,z]);
+      const foot = make(new THREE.SphereGeometry(.28,18,12), mint, [.48+(z>.0?.08:-.08),-.02,z+.08], [1.2,.45,1.35]);
+      dino.add(leg,foot); legs.push(leg,foot);
+      const arm = make(new THREE.CylinderGeometry(.11,.16,.58,14), darkGreen, [.96,1.12,z*1.5]);
+      arm.rotation.z = -.72; dino.add(arm);
+      for (const dz of [-.07,0,.07]) dino.add(make(new THREE.ConeGeometry(.025,.16,8), tooth, [.98, .83, z*1.5+dz]));
     }
     scene.add(dino);
     $("dino-fallback").style.display = "none";
     const t0 = performance.now();
     const loop = (t) => {
-      const s = (t - t0) / 1000;
-      dino.rotation.y = -.38 + Math.sin(s*1.6) * .34;
-      dino.position.y = reduced ? 0 : Math.abs(Math.sin(s*3.2)) * .22;
-      tail.rotation.y = Math.sin(s*4) * .3;
-      renderer.render(scene, cam);
-      dinoAnim = requestAnimationFrame(loop);
+      const s = (t-t0)/1000;
+      dino.rotation.y = -.34 + Math.sin(s*1.35)*.28;
+      dino.rotation.z = reduced ? 0 : Math.sin(s*1.8)*.025;
+      dino.position.y = reduced ? 0 : Math.abs(Math.sin(s*2.7))*.16;
+      tail.rotation.y = reduced ? 0 : Math.sin(s*3.8)*.18;
+      legs.forEach((part,i) => { if (!reduced) part.rotation.x = Math.sin(s*3.2+i)*.035; });
+      renderer.render(scene,cam);
+      dinoAnim=requestAnimationFrame(loop);
     };
-    dinoAnim = requestAnimationFrame(loop);
+    dinoAnim=requestAnimationFrame(loop);
   } catch { /* fallback SVG tetap tampil */ }
 }
 function showLoading(text, ms) {
