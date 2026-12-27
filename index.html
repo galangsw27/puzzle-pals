@@ -3,15 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffb340">
+<meta name="theme-color" content="#ffd977">
 <title>Puzzle Pals | Mini-game puzzle anak</title>
 <meta name="description" content="Enam mini-game puzzle anak, masing-masing 10 level, bisa offline.">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="preload" href="./assets/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<div id="loading" role="status" aria-label="Memuat Puzzle Pals">
+<svg width="0" height="0" class="defs" aria-hidden="true"><defs id="art-defs"></defs><g id="shared-scene"></g></svg>
+
+<div id="loading" role="status">
   <div class="load-card">
     <div class="load-dino">
       <canvas id="dino-canvas" width="280" height="210" aria-hidden="true"></canvas>
@@ -19,49 +23,65 @@
     </div>
     <h1 class="logo">Puzzle <span>Pals</span></h1>
     <p id="loading-text">Menyiapkan permainan…</p>
-    <div class="load-bar"><div id="load-fill"></div></div>
+    <div class="load-bar" aria-hidden="true"><div id="load-fill"></div></div>
   </div>
 </div>
 
 <main id="app" hidden>
-  <section id="screen-home" class="screen">
+  <div class="decor" aria-hidden="true">
+    <span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span><span class="bubble b4"></span>
+    <span class="big-piece left" id="decor-left"></span><span class="big-piece right" id="decor-right"></span>
+  </div>
+
+  <section id="screen-home" class="screen" hidden>
     <header class="home-top">
-      <button id="btn-parents" class="pill parents" type="button"><span class="avatar" aria-hidden="true">🦊</span> Orang Tua</button>
+      <button id="btn-parents" class="parents" type="button"><span class="avatar" id="parents-avatar"></span><span class="label">Orang Tua</span></button>
       <div class="home-top-right">
-        <span class="pill stars-pill" aria-label="Total bintang">⭐ <b id="total-stars">0</b></span>
-        <button id="btn-collection" class="pill" type="button">🏠 Koleksi</button>
-        <button id="btn-install" class="pill" type="button" hidden>⬇ Pasang</button>
+        <span class="stars-pill"><span id="stars-icon"></span><b id="total-stars">0</b><span class="sr-only">bintang terkumpul</span></span>
+        <button id="btn-install" class="top-btn" type="button" hidden><span class="top-ic">⬇</span><span class="label">Pasang</span></button>
+        <button id="btn-collection" class="top-btn" type="button"><span class="top-ic" id="collection-icon"></span><span class="label">Koleksi</span></button>
       </div>
     </header>
-    <div class="carousel" id="carousel" aria-label="Pilih permainan"></div>
-    <div class="home-decor" aria-hidden="true"><span class="pz pz1">🧩</span><span class="pz pz2">🧩</span><span class="bubble b1"></span><span class="bubble b2"></span><span class="bubble b3"></span></div>
+    <div class="carousel" id="carousel" role="group" aria-label="Pilih permainan"></div>
   </section>
 
   <section id="screen-levels" class="screen" hidden>
-    <button class="round-btn back" data-back-home type="button" aria-label="Kembali">⬅</button>
-    <h2 class="title-pill" id="levels-title">Permainan</h2>
-    <div class="level-grid" id="level-grid"></div>
+    <header class="bar">
+      <button class="round-btn" id="btn-levels-back" type="button" aria-label="Kembali ke beranda"></button>
+      <h2 class="title-pill" id="levels-title">Permainan</h2>
+      <span class="bar-gap"></span>
+    </header>
+    <div class="level-scroll"><div class="level-grid" id="level-grid"></div></div>
     <p class="level-hint" id="levels-progress"></p>
   </section>
 
   <section id="screen-game" class="screen" hidden>
-    <button class="round-btn back" id="btn-game-back" type="button" aria-label="Kembali ke pilihan level">⬅</button>
-    <h2 class="title-pill small" id="game-title">Level 1</h2>
-    <button class="round-btn reset" id="btn-game-reset" type="button" aria-label="Ulang level">↻</button>
+    <div id="game-bg" aria-hidden="true"></div>
+    <header class="bar">
+      <button class="round-btn" id="btn-game-back" type="button" aria-label="Kembali ke pilihan level"></button>
+      <h2 class="title-pill small" id="game-title">Level 1</h2>
+      <button class="round-btn" id="btn-game-reset" type="button" aria-label="Ulang level"></button>
+    </header>
     <p class="game-instruction" id="game-instruction"></p>
-    <div id="game-stage"></div>
+    <div class="game-body">
+      <div class="tools">
+        <button type="button" class="tool-btn" id="btn-picture" aria-pressed="false" hidden><span class="tool-ic" id="picture-icon"></span><span class="label">Gambar</span></button>
+        <button type="button" class="tool-btn" id="btn-hint"><span class="tool-ic" id="hint-icon"></span><span class="label">Petunjuk</span></button>
+      </div>
+      <div id="game-stage"></div>
+    </div>
   </section>
 </main>
 
 <dialog id="win-dialog" aria-labelledby="win-title">
   <div class="dialog-card">
-    <h2 id="win-title">Hebat! 🎉</h2>
-    <div class="win-stars" id="win-stars" aria-label="Bintang"></div>
+    <h2 id="win-title">Hebat!</h2>
+    <div class="win-stars" id="win-stars" role="img"></div>
     <p id="win-text">Level selesai!</p>
     <div class="dialog-actions">
-      <button id="win-home" type="button" class="btn soft">🏠 Beranda</button>
-      <button id="win-replay" type="button" class="btn soft">↻ Ulang</button>
-      <button id="win-next" type="button" class="btn primary">Level Berikutnya ▶</button>
+      <button id="win-home" type="button" class="btn soft">Beranda</button>
+      <button id="win-replay" type="button" class="btn soft">Ulang</button>
+      <button id="win-next" type="button" class="btn primary">Level Berikutnya</button>
     </div>
   </div>
 </dialog>
@@ -69,18 +89,18 @@
 <dialog id="parent-dialog" aria-labelledby="parent-title">
   <div class="dialog-card">
     <h2 id="parent-title">Untuk Orang Tua</h2>
-    <div id="parent-gate">
+    <form id="parent-gate">
       <p id="gate-question">Berapa hasil 3 + 4?</p>
       <div class="gate-row">
-        <input id="gate-answer" type="number" inputmode="numeric" aria-label="Jawaban">
-        <button id="gate-check" type="button" class="btn primary">Periksa</button>
+        <input id="gate-answer" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="Jawaban">
+        <button type="submit" class="btn primary">Periksa</button>
       </div>
-      <p id="gate-msg" class="msg"></p>
-    </div>
+      <p id="gate-msg" class="msg" role="status"></p>
+    </form>
     <div id="parent-panel" hidden>
-      <button id="btn-sound" type="button" class="btn soft">🔊 Suara: Nyala</button>
+      <button id="btn-sound" type="button" class="btn soft">Suara: Nyala</button>
       <button id="btn-reset-progress" type="button" class="btn danger">Hapus Semua Progres</button>
-      <p class="msg" id="parent-msg"></p>
+      <p class="msg" id="parent-msg" role="status"></p>
     </div>
     <button id="parent-close" type="button" class="btn soft">Tutup</button>
   </div>
@@ -88,7 +108,8 @@
 
 <dialog id="collection-dialog" aria-labelledby="collection-title">
   <div class="dialog-card">
-    <h2 id="collection-title">Koleksiku 🏠</h2>
+    <h2 id="collection-title">Koleksi Stiker</h2>
+    <p id="collection-text"></p>
     <div id="collection-list"></div>
     <button id="collection-close" type="button" class="btn primary">Tutup</button>
   </div>

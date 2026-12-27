@@ -1,1 +1,20 @@
-{"background_color":"#fff3b0","description":"Enam mini-game puzzle anak, masing-masing 10 level: susun jigsaw, cocokkan bentuk, susun bagian, cari jalan, sudoku hewan, putar gambar. Bisa offline.","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"./icons/icon-192.png","type":"image/png"},{"purpose":"any maskable","sizes":"512x512","src":"./icons/icon-512.png","type":"image/png"}],"lang":"id","name":"Puzzle Pals","orientation":"any","scope":"./","short_name":"Puzzle Pals","start_url":"./","theme_color":"#ffb340"}
+{
+  "id": "./",
+  "name": "Puzzle Pals",
+  "short_name": "Puzzle Pals",
+  "description": "Enam mini-game puzzle anak, masing-masing 10 level. Bisa offline.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffe58f",
+  "theme_color": "#ffd977",
+  "categories": ["games", "kids", "education"],
+  "icons": [
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

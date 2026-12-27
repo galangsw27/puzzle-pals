@@ -138,3 +138,7 @@ Galang mengirim screenshot bekids asli dan meminta tampilannya ditiru, 6 game x 
 - 6 game x 10 level terkunci berurutan: Susun Jigsaw, Cocokkan Bentuk, Susun Bagian (10 hewan), Cari Jalan, Sudoku Hewan 4x4, Putar Gambar. Progres + bintang di localStorage `puzzle-pals-v2`.
 - Loading awal dino 3D prosedural (primitif Three.js lokal, berputar/mantul) + progress bar, minimal ~1 detik; transisi masuk level ~600ms dengan nama game/level. Aset 3D eksternal gratis tidak dipakai: unduhan Kenney dari VM terblokir (403) dan lisensi model contoh three.js tidak jelas CC0 — lihat `CREDITS.md`.
 - PWA offline, service worker cache `puzzle-pals-v4`, tanpa CDN. Test headless Chromium 42/42 PASS (loading, home 6 kartu, level select + kunci, win flow level 1 keenam game, level 2 terbuka, parent gate, mobile 390x844, offline reload, tanpa error console/request eksternal). Screenshot di `workspace/puzzle-pals-screenshots-v2/`.
+
+## Catatan v3 (2026-12-27)
+
+Bagian di atas adalah riwayat; kondisi terbaru ada di `README.md`. Ringkasnya: semua ilustrasi digambar ulang (`art.js`), layout ditata ulang untuk tablet dan HP, dan bug keenam game diperbaiki. SVG lama di `assets/` dihapus karena tidak dipakai. Cache service worker sekarang `puzzle-pals-v5`.
