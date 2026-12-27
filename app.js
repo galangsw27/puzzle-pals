@@ -1,7 +1,5 @@
-// Puzzle Pals v3: navigasi, progres, suara, dan enam game x 10 level.
-// Gambar ada di art.js, dino loading 3D di dino.js.
+// Puzzle Pals: navigasi, progres, suara, dan enam game x 10 level. Gambar dipasang lewat art.js.
 import * as Art from "./art.js";
-import { playDino, stopDino } from "./dino.js";
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -69,18 +67,23 @@ const sfx = {
 
 /* ================= LAYAR ================= */
 let loadingRun = 0;
-async function showLoading(text, ms) {
+// Tunggu gambar siap tampil supaya tidak muncul satu per satu; dibatasi agar koneksi lambat tidak macet.
+const imagesReady = (root, limit = 5000) => Promise.race([wait(limit), Promise.all([...root.querySelectorAll("img, image")].map(el => {
+  if (el.tagName === "IMG") return el.decode().catch(() => {});
+  const i = new Image(); i.src = el.href.baseVal; return i.decode().catch(() => {});
+}))]);
+async function showLoading(text, ms, until) {
   const run = ++loadingRun, el = $("loading"), fill = $("load-fill");
   $("loading-text").textContent = text;
   el.style.display = "grid"; el.classList.remove("fade");
   fill.style.transitionDuration = "0s"; fill.style.width = "10%";
   void fill.offsetWidth;
   fill.style.transitionDuration = ms + "ms"; fill.style.width = "100%";
-  playDino($("dino-canvas"), reduced, () => { $("dino-fallback").style.display = "none"; });
   await wait(ms);
+  await until?.();
   if (run !== loadingRun) return;
   el.classList.add("fade");
-  setTimeout(() => { if (run === loadingRun) { el.style.display = "none"; stopDino(); } }, reduced ? 30 : 420);
+  setTimeout(() => { if (run === loadingRun) el.style.display = "none" }, reduced ? 30 : 420);
 }
 let session = 0; // naik tiap pindah layar; aksi tertunda dari level lama jadi batal
 let cur = { game: null, level: 1, mistakes: 0, hints: 0 };
@@ -92,17 +95,17 @@ function showScreen(name) {
 function goHome() {
   $("total-stars").textContent = totalStars();
   const card = (id, size) => { const g = gameOf(id); return `<button type="button" class="game-card ${size}" data-game="${id}" aria-label="${g.name}, selesai ${doneCount(id)} dari ${LEVELS} level">
-      <span class="card-art">${Art.cardArt(id)}<span class="card-progress">${doneCount(id)}/${LEVELS}</span></span><span class="card-name">${g.name}</span></button>`; };
+      <span class="card-art">${Art.card(id)}<span class="card-progress">${doneCount(id)}/${LEVELS}</span></span><span class="card-name">${g.name}</span></button>`; };
   $("carousel").innerHTML = card("part", "big") + ["path", "match", "sudoku", "clock"].map(id => card(id, "small")).join("") + card("jigsaw", "big");
   showScreen("home");
 }
 const LEVEL_THUMB = {
-  jigsaw: (i) => Art.sceneSVG(JIGSAW_LEVELS[i].kind),
-  match: (i) => Art.themeSVG(MATCH_LEVELS[i].theme),
-  part: (i) => Art.creatureSVG(i),
-  path: (i) => Art.mapThumb(PATH_THEMES[i], i + 1),
+  jigsaw: (i) => Art.sceneThumb(JIGSAW_LEVELS[i].kind),
+  match: (i) => Art.backThumb(MATCH_LEVELS[i].theme),
+  part: (i) => Art.creatureThumb(i),
+  path: (i) => Art.mapThumb(PATH_THEMES[i], i % 2),
   sudoku: (i) => Art.facesThumb(SUDOKU_FACES[i]),
-  clock: (i) => Art.sceneSVG(CLOCK_LEVELS[i].kind),
+  clock: (i) => Art.sceneThumb(CLOCK_LEVELS[i].kind),
 };
 function openLevels(id) {
   const st = state.games[id];
@@ -114,9 +117,9 @@ function openLevels(id) {
     const lv = i + 1, locked = lv > st.unlocked, stars = st.stars[lv] || 0;
     return `<button type="button" class="level-card ${locked ? "locked" : ""}" data-level="${lv}" ${locked ? "disabled" : ""}
       aria-label="Level ${lv}${locked ? ", terkunci" : stars ? `, selesai, ${stars} bintang` : ""}">
-      <span class="frame">${Art.frameSVG(["match", "part"].includes(id))}</span><span class="thumb">${LEVEL_THUMB[id](i)}</span><span class="level-num">${lv}</span>
-      ${stars ? `<span class="level-check">${Art.ICONS.check}</span><span class="level-stars">${range(3).map(n => Art.starIcon(n < stars)).join("")}</span>` : ""}
-      ${locked ? `<span class="level-lock">${Art.ICONS.lock}</span>` : ""}</button>`;
+      <span class="frame">${Art.frame(["match", "part"].includes(id))}</span><span class="thumb">${LEVEL_THUMB[id](i)}</span><span class="level-num">${lv}</span>
+      ${stars ? `<span class="level-check">${Art.ui("check")}</span><span class="level-stars">${range(3).map(n => Art.star(n < stars)).join("")}</span>` : ""}
+      ${locked ? `<span class="level-lock">${Art.ui("lock")}</span>` : ""}</button>`;
   }).join("");
   showScreen("levels");
 }
@@ -137,7 +140,7 @@ async function startLevel(id, level) {
     $("btn-picture").hidden = !game.picture;
     $("btn-picture").setAttribute("aria-pressed", "false");
   }, 60);
-  await showLoading(`${g.name}, level ${level}`, reduced ? 150 : 650);
+  await showLoading(`${g.name}, level ${level}`, reduced ? 150 : 650, () => mine === session && imagesReady($("screen-game")));
   if (mine === session) say(`${g.name} level ${level}. ${g.instruction}`);
 }
 function finish(message) {
@@ -154,7 +157,7 @@ function winLevel() {
   st.unlocked = Math.min(LEVELS, Math.max(st.unlocked, level + 1));
   save(); sfx.win(); confetti();
   const gotSticker = stickerCount() > before;
-  $("win-stars").innerHTML = range(3).map(i => Art.starIcon(i < stars)).join("");
+  $("win-stars").innerHTML = range(3).map(i => Art.star(i < stars)).join("");
   $("win-stars").setAttribute("aria-label", `${stars} dari 3 bintang`);
   $("win-text").textContent = (level === LEVELS ? "Semua level di game ini selesai!" : `Level ${level} selesai!`) + (gotSticker ? " Ada stiker baru di Koleksi." : "");
   $("win-next").hidden = level === LEVELS;
@@ -313,15 +316,15 @@ const MATCH_LEVELS = [
 ];
 function renderMatch(level, stage) {
   const { theme, count } = MATCH_LEVELS[level - 1], r = rng(level * 331 + 7);
-  const shapes = shuffle(Object.keys(Art.SHAPE_NAMES), r).slice(0, count), colorOf = Object.fromEntries(shapes.map((s, i) => [s, Art.SHAPE_COLORS[i]]));
-  stage.innerHTML = `<div class="scene match">${Art.themeSVG(theme, "bg")}
-    <div class="holes n${count}">${shapes.map(s => `<button type="button" class="hole" data-target="${s}" aria-label="Lubang ${Art.SHAPE_NAMES[s]}">${Art.holeSVG(s)}</button>`).join("")}</div>
-    <div class="shape-tray n${count}" role="group" aria-label="Nampan bentuk">${shuffle(shapes, r).map(s => `<button type="button" class="piece" data-piece="${s}" aria-label="${cap(Art.SHAPE_NAMES[s])}">${Art.shapeSVG(s, colorOf[s])}</button>`).join("")}</div></div>`;
+  const shapes = shuffle(Object.keys(Art.SHAPE_NAMES), r).slice(0, count);
+  stage.innerHTML = `<div class="scene match">${Art.backdrop(theme)}
+    <div class="holes n${count}">${shapes.map(s => `<button type="button" class="hole" data-target="${s}" aria-label="Lubang ${Art.SHAPE_NAMES[s]}">${Art.hole(s)}</button>`).join("")}</div>
+    <div class="shape-tray n${count}" role="group" aria-label="Nampan bentuk">${shuffle(shapes, r).map(s => `<button type="button" class="piece" data-piece="${s}" aria-label="${cap(Art.SHAPE_NAMES[s])}">${Art.shape(s)}</button>`).join("")}</div></div>`;
   let placed = 0;
   wireDrag(stage, (piece, target, el, hole) => {
     if (piece !== target) return wrong(el, `Itu lubang ${Art.SHAPE_NAMES[target]}, bukan ${Art.SHAPE_NAMES[piece]}.`);
     const focus = nextFocus(el);
-    hole.innerHTML = Art.shapeSVG(piece, colorOf[piece]); hole.classList.add("pop", "filled"); hole.disabled = true; delete hole.dataset.target;
+    hole.insertAdjacentHTML("beforeend", Art.shape(piece)); hole.classList.add("pop", "filled"); hole.disabled = true; delete hole.dataset.target;
     el.remove(); focus?.focus();
     right(`Benar, ${Art.SHAPE_NAMES[piece]}! ${++placed} dari ${count}.`);
     if (placed === count) finish("Semua bentuk sudah cocok!");
@@ -331,33 +334,36 @@ function renderMatch(level, stage) {
 
 /* ================= 3. SUSUN BAGIAN ================= */
 function renderPart(level, stage) {
-  const creature = Art.CREATURES[level - 1], parts = creature.parts(), r = rng(level * 991 + 3);
-  stage.innerHTML = `<div class="scene part">${Art.themeSVG(creature.theme, "bg")}
-    <div class="creature-area"><div class="creature"><svg viewBox="0 0 400 300" aria-hidden="true">${parts.map(p => `<g class="part-shape" data-shape="${p.id}">${p.svg}</g>`).join("")}</svg></div></div>
-    <div class="part-tray" role="group" aria-label="Nampan bagian tubuh"></div></div>`;
+  const { name, theme, parts } = Art.CREATURES[level - 1], r = rng(level * 991 + 3);
+  const place = ([x, y, w, h]) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
+  const bySize = [...parts].sort((a, b) => b.box[2] * b.box[3] - a.box[2] * a.box[3]); // tempat kecil ditaruh paling atas
+  stage.innerHTML = `<div class="scene part">${Art.backdrop(theme)}
+    <div class="creature-area"><div class="creature">
+      ${parts.map(p => `<span class="part-shape" data-shape="${p.id}" style="${place(p.box)}">${p.img}</span>`).join("")}
+      ${bySize.map(p => `<button type="button" class="part-target" data-target="${p.id}" aria-label="Tempat ${p.label}" style="${place(p.box)}"></button>`).join("")}
+    </div></div>
+    <div class="part-tray" role="group" aria-label="Nampan bagian tubuh">${shuffle(parts, r).map(p => `<button type="button" class="piece" data-piece="${p.id}" aria-label="${cap(p.label)}">${p.img}</button>`).join("")}</div></div>`;
   const box = stage.querySelector(".creature"), shape = (id) => box.querySelector(`[data-shape="${id}"]`);
-  // Ukuran tempat dihitung dari gambarnya sendiri, jadi selalu pas dengan bayangan.
-  const bounds = Object.fromEntries(parts.map(p => { const b = shape(p.id).getBBox(); return [p.id, b]; }));
-  const bySize = [...parts].sort((a, b) => bounds[b.id].width * bounds[b.id].height - bounds[a.id].width * bounds[a.id].height);
-  box.insertAdjacentHTML("beforeend", bySize.map(({ id, label }) => { const b = bounds[id]; return `<button type="button" class="part-target" data-target="${id}" aria-label="Tempat ${label}" style="left:${b.x / 4}%;top:${b.y / 3}%;width:${b.width / 4}%;height:${b.height / 3}%"></button>`; }).join(""));
-  stage.querySelector(".part-tray").innerHTML = shuffle(parts, r).map(({ id, label, svg }) => { const b = bounds[id]; return `<button type="button" class="piece" data-piece="${id}" aria-label="${cap(label)}"><svg viewBox="${b.x - 8} ${b.y - 8} ${b.width + 16} ${b.height + 16}" aria-hidden="true">${svg}</svg></button>`; }).join("");
-  const mark = (id) => { const s = shape(id); s.classList.add("hint-part"); setTimeout(() => s.classList.remove("hint-part"), 2400); };
   let placed = 0;
   wireDrag(stage, (piece, target, el, spot) => {
     if (piece !== target) return wrong(el, "Bagian itu bukan di situ. Coba bayangan yang lain.");
     const focus = nextFocus(el);
     shape(piece).classList.add("on"); spot.remove(); el.remove(); focus?.focus();
     right(`Benar! ${++placed} dari ${parts.length} bagian terpasang.`);
-    if (placed === parts.length) { box.classList.add("cheer"); finish(`${creature.name} sudah utuh!`); }
+    if (placed === parts.length) { box.classList.add("cheer"); finish(`${name} sudah utuh!`); }
   });
   const hint = dropHint(stage);
-  return { hint: () => { const p = stage.querySelector("[data-piece]"); if (p) mark(p.dataset.piece); return hint(); } };
+  return { hint: () => {
+    const p = stage.querySelector("[data-piece]"), s = p && shape(p.dataset.piece);
+    if (s) { s.classList.add("hint-part"); setTimeout(() => s.classList.remove("hint-part"), 2400); }
+    return hint();
+  } };
 }
 
 /* ================= 4. CARI JALAN ================= */
 const PATH_THEMES = [
   { char: "dino", wall: "pohon" }, { char: "rabbit", wall: "bunga" }, { char: "fox", wall: "musimgugur" }, { char: "penguin", wall: "salju" }, { char: "cat", wall: "jamur" },
-  { char: "chick", wall: "bunga" }, { char: "frog", wall: "batu" }, { char: "owl", wall: "cemara" }, { char: "pig", wall: "jamur" }, { char: "elephant", wall: "pohon" },
+  { char: "chick", wall: "sakura" }, { char: "frog", wall: "batu" }, { char: "owl", wall: "cemara" }, { char: "pig", wall: "jamur" }, { char: "elephant", wall: "pohon" },
 ];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 function makePath(level) {
@@ -393,8 +399,8 @@ function routeTo({ size, walls }, from, goal) {
   return null;
 }
 function renderPath(level, stage) {
-  const theme = PATH_THEMES[level - 1], map = makePath(level), { size, walls, start, goal } = map, [wallName, wallArt] = Art.WALLS[theme.wall];
-  stage.innerHTML = `<div class="path-board" style="--n:${size}">${range(size * size).map(i => `<button type="button" class="path-cell ${walls.has(i) ? "wall" : ""} ${(i + Math.floor(i / size)) % 2 && size % 2 === 0 || size % 2 && i % 2 ? "alt" : ""}" data-cell="${i}">${walls.has(i) ? wallArt() : i === goal ? Art.starTile() : i === start ? Art.houseTile() : ""}</button>`).join("")}<span class="path-char">${Art.faceSVG(theme.char)}</span></div>`;
+  const theme = PATH_THEMES[level - 1], map = makePath(level), { size, walls, start, goal } = map, wallName = Art.WALLS[theme.wall];
+  stage.innerHTML = `<div class="path-board" style="--n:${size}">${range(size * size).map(i => `<button type="button" class="path-cell ${walls.has(i) ? "wall" : ""} ${(i + Math.floor(i / size)) % 2 && size % 2 === 0 || size % 2 && i % 2 ? "alt" : ""}" data-cell="${i}">${walls.has(i) ? Art.wall(theme.wall) : i === goal ? Art.star() : i === start ? Art.houseTile() : ""}</button>`).join("")}<span class="path-char">${Art.hero(theme.char)}</span></div>`;
   const board = stage.firstElementChild, cells = [...board.querySelectorAll(".path-cell")], hero = board.lastElementChild;
   let pos = start, over = false;
   const near = (i) => Math.abs(i % size - pos % size) + Math.abs(Math.floor(i / size) - Math.floor(pos / size)) === 1;
@@ -458,8 +464,8 @@ function makeSudoku(level) {
 }
 function renderSudoku(level, stage) {
   const faces = SUDOKU_FACES[level - 1], { solution, puzzle, holes } = makeSudoku(level), name = (v) => Art.FACE_NAMES[faces[v]];
-  stage.innerHTML = `<div class="sudoku"><div class="sudoku-grid" role="group" aria-label="Papan sudoku hewan">${[0, 1, 2, 3].map(b => `<div class="sudoku-block">${range(16).filter(i => (i >> 3) * 2 + (i % 4 >> 1) === b).map(i => `<button type="button" class="sudoku-cell ${puzzle[i] < 0 ? "empty" : ""}" data-cell="${i}" aria-label="Baris ${(i >> 2) + 1} kolom ${i % 4 + 1}, ${puzzle[i] < 0 ? "kosong" : name(puzzle[i])}">${puzzle[i] < 0 ? "" : Art.faceSVG(faces[puzzle[i]])}</button>`).join("")}</div>`).join("")}</div>
-    <div class="sudoku-tray" role="group" aria-label="Pilihan hewan">${faces.map((f, v) => `<button type="button" class="face-btn" data-face="${v}" aria-pressed="false" aria-label="${cap(name(v))}">${Art.faceSVG(f)}</button>`).join("")}</div></div>`;
+  stage.innerHTML = `<div class="sudoku"><div class="sudoku-grid" role="group" aria-label="Papan sudoku hewan">${[0, 1, 2, 3].map(b => `<div class="sudoku-block">${range(16).filter(i => (i >> 3) * 2 + (i % 4 >> 1) === b).map(i => `<button type="button" class="sudoku-cell ${puzzle[i] < 0 ? "empty" : ""}" data-cell="${i}" aria-label="Baris ${(i >> 2) + 1} kolom ${i % 4 + 1}, ${puzzle[i] < 0 ? "kosong" : name(puzzle[i])}">${puzzle[i] < 0 ? "" : Art.face(faces[puzzle[i]])}</button>`).join("")}</div>`).join("")}</div>
+    <div class="sudoku-tray" role="group" aria-label="Pilihan hewan">${faces.map((f, v) => `<button type="button" class="face-btn" data-face="${v}" aria-pressed="false" aria-label="${cap(name(v))}">${Art.face(f)}</button>`).join("")}</div></div>`;
   const faceBtns = [...stage.querySelectorAll("[data-face]")], cellOf = (i) => stage.querySelector(`[data-cell="${i}"]`);
   let chosen = null, filled = 0;
   const choose = (v) => { chosen = v; faceBtns.forEach((b, i) => { b.classList.toggle("selected", i === v); b.setAttribute("aria-pressed", i === v); }); };
@@ -475,7 +481,7 @@ function renderSudoku(level, stage) {
       if (twin !== undefined) glow(cellOf(twin));
       return wrong(c, twin !== undefined ? `Sudah ada ${name(chosen)} di baris, kolom, atau kotak warna itu.` : `Belum tepat. Coba hewan lain.`);
     }
-    puzzle[i] = chosen; c.innerHTML = Art.faceSVG(faces[chosen]); c.classList.remove("empty"); c.classList.add("pop", "mine");
+    puzzle[i] = chosen; c.innerHTML = Art.face(faces[chosen]); c.classList.remove("empty"); c.classList.add("pop", "mine");
     c.setAttribute("aria-label", `Baris ${(i >> 2) + 1} kolom ${i % 4 + 1}, ${name(chosen)}`);
     right(`Benar, ${name(chosen)}! ${++filled} dari ${holes} kotak terisi.`);
     if (filled === holes) finish("Semua kotak terisi!");
@@ -523,7 +529,7 @@ const stickerCount = () => Math.floor(totalStars() / PER_STICKER);
 function openCollection() {
   const got = stickerCount(), left = PER_STICKER - totalStars() % PER_STICKER;
   $("collection-text").textContent = got === STICKERS.length ? "Semua stiker sudah terkumpul!" : `Kumpulkan ${left} bintang lagi untuk stiker berikutnya.`;
-  $("collection-list").innerHTML = STICKERS.map((k, i) => `<div class="sticker ${i < got ? "" : "off"}" role="img" aria-label="${i < got ? cap(Art.FACE_NAMES[k]) : "Stiker belum terbuka"}">${Art.faceSVG(k)}</div>`).join("");
+  $("collection-list").innerHTML = STICKERS.map((k, i) => `<div class="sticker ${i < got ? "" : "off"}" role="img" aria-label="${i < got ? cap(Art.FACE_NAMES[k]) : "Stiker belum terbuka"}">${Art.face(k)}</div>`).join("");
   $("collection-dialog").showModal();
 }
 
@@ -542,13 +548,12 @@ function openParents() {
 
 /* ================= MULAI ================= */
 function init() {
-  $("btn-levels-back").innerHTML = $("btn-game-back").innerHTML = Art.ICONS.back;
-  $("btn-game-reset").innerHTML = Art.ICONS.reset;
-  $("picture-icon").innerHTML = Art.ICONS.picture; $("hint-icon").innerHTML = Art.ICONS.hint; $("collection-icon").innerHTML = Art.ICONS.collection;
-  $("parents-avatar").innerHTML = Art.faceSVG("bear"); $("stars-icon").innerHTML = Art.starIcon();
-  $("decor-left").innerHTML = Art.bigPiece("#ffe07a", "#ffb52e"); $("decor-right").innerHTML = Art.bigPiece("#ffc3da", "#f58fb6");
-  $("game-bg").innerHTML = Art.deskSVG();
-  $("dino-fallback").innerHTML = Art.faceSVG("dino");
+  $("btn-levels-back").innerHTML = $("btn-game-back").innerHTML = Art.ui("back");
+  $("btn-game-reset").innerHTML = Art.ui("reset");
+  $("picture-icon").innerHTML = Art.ui("picture"); $("hint-icon").innerHTML = Art.ui("hint"); $("collection-icon").innerHTML = Art.ui("album");
+  $("parents-avatar").innerHTML = Art.face("bear"); $("stars-icon").innerHTML = Art.star();
+  $("decor-left").innerHTML = Art.ui("piece-yellow"); $("decor-right").innerHTML = Art.ui("piece-pink");
+  $("game-bg").innerHTML = Art.ui("desk");
 
   $("carousel").onclick = (e) => { const c = e.target.closest("[data-game]"); if (c) { sfx.tap(); openLevels(c.dataset.game); } };
   $("level-grid").onclick = (e) => { const c = e.target.closest("[data-level]"); if (c && !c.disabled) { sfx.tap(); startLevel(cur.game, +c.dataset.level); } };
@@ -596,4 +601,5 @@ function init() {
 init();
 $("app").hidden = false;
 goHome();
-showLoading("Menyiapkan permainan…", reduced ? 300 : 1300);
+let warm; // referensi disimpan agar gambar tetap di memori
+showLoading("Menyiapkan permainan…", reduced ? 300 : 1300, async () => { await imagesReady($("app")); warm = Art.preload(); await Promise.race([wait(2500), Promise.all(warm.map(i => i.decode().catch(() => {})))]); });

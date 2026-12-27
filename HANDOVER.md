@@ -142,3 +142,7 @@ Galang mengirim screenshot bekids asli dan meminta tampilannya ditiru, 6 game x 
 ## Catatan v3 (2026-12-27)
 
 Bagian di atas adalah riwayat; kondisi terbaru ada di `README.md`. Ringkasnya: semua ilustrasi digambar ulang (`art.js`), layout ditata ulang untuk tablet dan HP, dan bug keenam game diperbaiki. SVG lama di `assets/` dihapus karena tidak dipakai. Cache service worker sekarang `puzzle-pals-v5`.
+
+## Catatan v4 (2026-12-27)
+
+Semua SVG diganti gambar 3D hasil render (`assets/`, sumbernya di `tools/assets/`). Dino loading sekarang animasi WebP, jadi Three.js dihapus dan total unduhan tidak bertambah besar. Cache service worker: `puzzle-pals-v6`.

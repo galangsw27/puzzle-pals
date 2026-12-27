@@ -2,7 +2,7 @@
 
 Enam mini-game puzzle orisinal untuk anak usia 3–7 tahun, UI bahasa Indonesia, mobile-first dan bisa offline. Tiap game punya **10 level** yang terbuka berurutan. Bintang dan progres tersimpan di `localStorage`.
 
-Semua gambar adalah SVG orisinal yang digambar lewat kode di `art.js`. Dino di layar loading adalah model 3D dari primitif Three.js lokal. Tidak ada aset, logo, atau artwork dari aplikasi lain, dan tidak ada request ke CDN. Lihat `CREDITS.md`.
+Semua gambar dirender dari model 3D orisinal yang dibangun lewat kode (Blender) di `tools/assets/`. Tidak ada aset, logo, atau artwork dari aplikasi lain, dan tidak ada request ke CDN. Lihat `CREDITS.md`.
 
 ## Enam game
 
@@ -37,7 +37,21 @@ Buka `http://localhost:8080`. Di Chrome/Edge desktop atau Android, menu pasang a
 - `index.html` kerangka layar dan dialog.
 - `styles.css` tampilan.
 - `app.js` navigasi, progres, suara, dan logika enam game.
-- `art.js` semua ilustrasi SVG.
-- `dino.js` dino 3D di layar loading.
+- `art.js` menghubungkan game dengan file gambar.
+- `assets/` gambar WebP (sekitar 1,7 MB) dan font Fredoka.
+  - `scene/` 12 pemandangan jigsaw, `back/` 6 latar, `face/` 15 wajah, `hero/` 10 tokoh, `part/` bagian hewan
+  - `shape/`, `hole/`, `tile/`, `card/`, `ui/`, `thumb/`
+- `icons/` ikon aplikasi.
+- `tools/assets/` model 3D dan skrip render. Tidak dibutuhkan saat game berjalan.
 - `sw.js` cache offline. **Naikkan nomor `CACHE` setiap rilis**, kalau tidak pemain lama tetap mendapat versi lama.
-- `vendor/`, `assets/`, `icons/` Three.js, font Fredoka, dan ikon aplikasi.
+
+## Mengubah atau menambah gambar
+
+```
+pip install bpy pillow            # Python 3.13
+python tools/assets/build.py                # render semua, sekitar 1 jam di CPU 2 inti
+python tools/assets/build.py scene/fox      # atau satu gambar saja
+python tools/assets/pack.py                 # thumbnail, ikon, dan daftar cache
+```
+
+`pack.py` memakai hasil render dari folder `PP_OUT` (bawaan `/tmp/puzzle-pals-render`), jadi jalankan `build.py` penuh minimal sekali di komputer itu.
