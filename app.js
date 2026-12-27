@@ -401,11 +401,41 @@ const JIGSAW_LEVELS = [
   {kind:"fox",grid:2},{kind:"rocket",grid:2},{kind:"fish",grid:3},{kind:"dino",grid:3},{kind:"cat",grid:3},
   {kind:"car",grid:3},{kind:"boat",grid:4},{kind:"flower",grid:4},{kind:"bird",grid:4},{kind:"house",grid:4},
 ];
+function jigsawTab(row, col, grid, side) {
+  if (side === "top") return row === 0 ? 0 : ((row + col) % 2 ? 1 : -1);
+  if (side === "right") return col === grid - 1 ? 0 : ((row + col) % 2 ? -1 : 1);
+  if (side === "bottom") return row === grid - 1 ? 0 : ((row + col) % 2 ? -1 : 1);
+  return col === 0 ? 0 : ((row + col) % 2 ? 1 : -1);
+}
+function jigsawPath(row, col, grid) {
+  const t = (side) => jigsawTab(row, col, grid, side);
+  let d = "M0 0 L35 0";
+  d += t("top") ? ` C35 ${-t("top") * 10} 42 ${-t("top") * 14} 50 ${-t("top") * 14} C58 ${-t("top") * 14} 65 ${-t("top") * 10} 65 0` : " L65 0";
+  d += " L100 0 L100 35";
+  d += t("right") ? ` C${100 + t("right") * 10} 35 ${100 + t("right") * 14} 42 ${100 + t("right") * 14} 50 C${100 + t("right") * 14} 58 ${100 + t("right") * 10} 65 100 65` : " L100 65";
+  d += " L100 100 L65 100";
+  d += t("bottom") ? ` C65 ${100 + t("bottom") * 10} 58 ${100 + t("bottom") * 14} 50 ${100 + t("bottom") * 14} C42 ${100 + t("bottom") * 14} 35 ${100 + t("bottom") * 10} 35 100` : " L35 100";
+  d += " L0 100 L0 65";
+  d += t("left") ? ` C${-t("left") * 10} 65 ${-t("left") * 14} 58 ${-t("left") * 14} 50 C${-t("left") * 14} 42 ${-t("left") * 10} 35 0 35` : " L0 35";
+  return `${d} Z`;
+}
+function jigsawPieceSVG(kind, i, grid, outline = true) {
+  const row = Math.floor(i / grid), col = i % grid, cell = 400 / grid;
+  const path = jigsawPath(row, col, grid);
+  const x = col * cell, y = row * cell, scale = 100 / cell;
+  return `<svg viewBox="-16 -16 132 132" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <defs><clipPath id="jig-clip-${grid}-${i}"><path d="${path}"/></clipPath></defs>
+    <g clip-path="url(#jig-clip-${grid}-${i})" transform="scale(${scale}) translate(${-x} ${-y})">${sceneInner(kind)}</g>
+    ${outline ? `<path d="${path}" fill="none" stroke="#553d2a" stroke-width="2.4" stroke-linejoin="round"/>` : ""}
+  </svg>`;
+}
+function jigsawSlotSVG(row, col, grid) {
+  return `<svg viewBox="-16 -16 132 132" aria-hidden="true"><path d="${jigsawPath(row,col,grid)}" fill="#ffffff1f" stroke="#ffffffcc" stroke-width="2.4" stroke-dasharray="4 3"/></svg>`;
+}
 function renderJigsaw(level) {
   const { kind, grid } = JIGSAW_LEVELS[level-1], n = grid*grid, r = rng(level*777+grid);
   const order = shuffle([...Array(n).keys()], r);
-  const cell = 400/grid;
-  const pieceSVG = (i) => sceneSVG(kind, `${(i%grid)*cell} ${Math.floor(i/grid)*cell} ${cell} ${cell}`);
+  const pieceSVG = (i) => jigsawPieceSVG(kind, i, grid);
   $("game-stage").innerHTML = `
     <div class="side-tools">
       <button type="button" class="tool-btn" id="jig-picture"><span class="ic">🖼️</span>Gambar</button>
@@ -415,7 +445,7 @@ function renderJigsaw(level) {
       <div class="jigsaw-board"><div class="jigsaw-inner" id="jig-board">
         <div class="jigsaw-guide">${sceneSVG(kind)}</div>
         ${[...Array(n).keys()].map(i=>`<button type="button" class="jigsaw-slot" data-target="${i}" aria-label="Tempat potongan ${i+1}"
-          style="left:${(i%grid)*100/grid}%;top:${Math.floor(i/grid)*100/grid}%;width:${100/grid}%;height:${100/grid}%"></button>`).join("")}
+          style="left:${(i%grid)*100/grid}%;top:${Math.floor(i/grid)*100/grid}%;width:${100/grid}%;height:${100/grid}%">${jigsawSlotSVG(Math.floor(i/grid), i%grid, grid)}</button>`).join("")}
         <div class="jigsaw-full" id="jig-full" hidden>${sceneSVG(kind)}</div>
       </div></div>
       <div class="jigsaw-tray" id="jig-tray" aria-label="Nampan potongan">
